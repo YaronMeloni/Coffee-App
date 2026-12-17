@@ -4,11 +4,12 @@ import { StyleSheet, View } from 'react-native';
 
 import type { Bean, Brew } from '@/data/types';
 import { freshnessOf } from '@/lib/freshness';
+import { gradeLabel } from '@/lib/grade';
 import { bagStatus, bestBrew, isDialedIn, methodsUsed } from '@/lib/stats';
 import { Radius, RoastGradients, Spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
-import { BeanGlyph } from './bean-glyph';
+import { BeanGlyph, RatingBeans } from './bean-glyph';
 import { Icon } from './icon';
 import { Tap } from './tap';
 import { AppText } from './text';
@@ -35,7 +36,9 @@ export function BeanCard({
   return (
     <Tap
       onPress={() => router.push({ pathname: '/bean/[id]', params: { id: bean.id } })}
-      accessibilityLabel={`${bean.name} by ${bean.roaster}`}
+      accessibilityLabel={[`${bean.name} by ${bean.roaster}`, gradeLabel(bean.grade), rebuyLabel(bean.buyAgain)]
+        .filter(Boolean)
+        .join(', ')}
       style={{ width }}>
       <LinearGradient
         colors={[from, to]}
@@ -56,7 +59,7 @@ export function BeanCard({
           ) : bean.isFinished ? (
             <View style={styles.pill}>
               <AppText variant="caption" weight="700" color={c.heroInk}>
-                Finished
+                {rebuyLabel(bean.buyAgain) ?? 'Finished'}
               </AppText>
             </View>
           ) : (
@@ -79,6 +82,11 @@ export function BeanCard({
           <AppText variant="footnote" color="rgba(251,242,231,0.78)" numberOfLines={1}>
             {bean.roaster}
           </AppText>
+          {bean.grade !== undefined && (
+            <View style={styles.grade}>
+              <RatingBeans value={bean.grade} size={11} onDark label={`Graded ${bean.grade} of 5`} />
+            </View>
+          )}
         </View>
 
         {bag && (
@@ -97,7 +105,12 @@ export function BeanCard({
   );
 }
 
+function rebuyLabel(buyAgain: boolean | undefined): string | undefined {
+  return buyAgain === undefined ? undefined : buyAgain ? 'Buy again' : 'Not again';
+}
+
 const styles = StyleSheet.create({
+  grade: { marginTop: 4 },
   card: {
     borderRadius: Radius.lg + 2,
     padding: Spacing.lg,

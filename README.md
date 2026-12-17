@@ -16,6 +16,7 @@ without needing a Mac.
 | **Taste** | Cup score (1–5 beans), balance from sour to bitter, strength, and the flavours you tasted. |
 | **Dial-in coach** | Reads how it tasted against how it was brewed and suggests **one** change for the next brew, e.g. *"Sour and quick: grind one step finer, 13 → 12"*. One tap applies it. |
 | **Your recipe** | The best brew for each bean and method, ready to repeat. |
+| **Grade your bags** | Grade each bag 1–5 (*Didn’t like it* … *Loved it*) and answer *Buy it again?* Finishing a bag asks how it was. The Finished list puts your favourites first, so you know what to buy next time. |
 | **Dial-in map** | Every brew of a bean plotted by grind × temperature and shaded by cup score, so you can *see* the sweet spot. |
 | **Your account** | Optional free account: your journal is saved online and comes back after deleting the app or changing phones. Friends get their own account, beans and grinder. Works offline. |
 

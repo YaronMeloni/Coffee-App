@@ -20,6 +20,9 @@ export function Tap({ style, children, haptic = 'tap', pressScale = 0.97, onPres
   return (
     <Pressable
       accessibilityRole="button"
+      // The web build ignores accessibilityState, so also say "selected" the way browsers read it.
+      aria-selected={rest.accessibilityState?.selected}
+      aria-checked={rest.accessibilityState?.checked}
       {...rest}
       onPress={(e) => {
         if (haptic) haptics[haptic]();

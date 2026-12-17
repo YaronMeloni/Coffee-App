@@ -45,16 +45,23 @@ export function BeanGlyph({
 }
 
 /** Read-only cup score shown as five little beans. */
-export function RatingBeans({ value, size = 13, onDark }: { value: number; size?: number; onDark?: boolean }) {
+export function RatingBeans({
+  value,
+  size = 13,
+  onDark,
+  label = `Cup score ${value} out of 5`,
+}: {
+  value: number;
+  size?: number;
+  onDark?: boolean;
+  /** What the score is, for screen readers. */
+  label?: string;
+}) {
   const { c } = useTheme();
   const on = onDark ? c.crema : c.accent;
   const off = onDark ? 'rgba(255,255,255,0.22)' : c.line;
   return (
-    <View
-      style={styles.row}
-      accessible
-      accessibilityLabel={`Cup score ${value} out of 5`}
-      accessibilityRole="image">
+    <View style={styles.row} accessible accessibilityLabel={label} accessibilityRole="image">
       {[1, 2, 3, 4, 5].map((i) => (
         <BeanGlyph
           key={i}
@@ -68,10 +75,18 @@ export function RatingBeans({ value, size = 13, onDark }: { value: number; size?
 }
 
 /** Tap-to-score input: five large beans. */
-export function RatingInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+export function RatingInput({
+  value,
+  onChange,
+  label = 'Cup score',
+}: {
+  value: number;
+  onChange: (v: number) => void;
+  label?: string;
+}) {
   const { c } = useTheme();
   return (
-    <View style={[styles.row, { gap: 6 }]} accessibilityRole="adjustable" accessibilityLabel="Cup score">
+    <View style={[styles.row, { gap: 6 }]} accessibilityRole="adjustable" accessibilityLabel={label}>
       {[1, 2, 3, 4, 5].map((i) => (
         <Tap
           key={i}

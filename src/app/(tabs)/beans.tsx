@@ -10,6 +10,7 @@ import { Segmented } from '@/components/segmented';
 import { CircleButton } from '@/components/tap';
 import { AppText } from '@/components/text';
 import { useStore } from '@/data/store';
+import { byVerdict } from '@/lib/grade';
 import { brewsForBean } from '@/lib/stats';
 import { MaxContentWidth, ScreenPadding, Spacing } from '@/theme/tokens';
 
@@ -23,9 +24,11 @@ export default function BeansScreen() {
 
   const shelf = beans.filter((b) => !b.isFinished);
   const finished = beans.filter((b) => b.isFinished);
-  const list = (filter === 'shelf' ? shelf : finished).sort(
-    (a, b) => Number(b.isFavorite) - Number(a.isFavorite) || b.createdAt.localeCompare(a.createdAt),
-  );
+  // Finished bags: the ones you liked most first, so you know what to buy again.
+  const list =
+    filter === 'shelf'
+      ? shelf.sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite) || b.createdAt.localeCompare(a.createdAt))
+      : finished.sort(byVerdict);
   const cardWidth = (Math.min(width, MaxContentWidth) - ScreenPadding * 2 - Spacing.md) / 2;
 
   return (
@@ -71,6 +74,4 @@ export default function BeansScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
-});
+const styles = StyleSheet.create({ grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md } });

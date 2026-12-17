@@ -41,6 +41,8 @@ export function makeSampleData(now = new Date()): { beans: Bean[]; brews: Brew[]
     notes: ['Jasmine', 'Bergamot', 'White peach'],
     bagWeight: 250,
     isFavorite: true,
+    grade: 5,
+    buyAgain: true,
   });
   const pinkBourbon = bean({
     name: 'Pink Bourbon',
@@ -65,6 +67,7 @@ export function makeSampleData(now = new Date()): { beans: Bean[]; brews: Brew[]
     roastDate: roasted(36),
     notes: ['Hazelnut', 'Milk chocolate', 'Brown sugar'],
     bagWeight: 500,
+    grade: 4,
   });
   const kirinyaga = bean({
     name: 'Kirinyaga AA',
@@ -91,6 +94,8 @@ export function makeSampleData(now = new Date()): { beans: Bean[]; brews: Brew[]
     notes: ['Cedar', 'Dark chocolate', 'Earthy'],
     bagWeight: 250,
     isFinished: true,
+    grade: 2,
+    buyAgain: false,
     createdAt: at(60),
   });
 

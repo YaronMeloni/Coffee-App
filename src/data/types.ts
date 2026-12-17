@@ -21,6 +21,10 @@ export interface Bean {
   bagWeight?: number;
   comment?: string;
   isFavorite: boolean;
+  /** How much you liked this coffee, 1–5. A verdict on the bag, not on one brew. */
+  grade?: number;
+  /** Would you buy this coffee again? */
+  buyAgain?: boolean;
   /** Finished bags move off the shelf but keep their history. */
   isFinished: boolean;
   createdAt: string;

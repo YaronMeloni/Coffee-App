@@ -54,6 +54,7 @@ export default function RootLayout() {
         <Stack.Screen name="bean/[id]" />
         <Stack.Screen name="brew/[id]" />
         <Stack.Screen name="bean/edit" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="bean/grade" options={{ presentation: 'modal' }} />
         <Stack.Screen name="brew/new" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
         <Stack.Screen name="account" options={{ presentation: 'modal' }} />

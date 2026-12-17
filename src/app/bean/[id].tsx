@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BagGradeSection } from '@/components/bag-grade';
 import { BeanGlyph, RatingBeans } from '@/components/bean-glyph';
 import { BrewRow } from '@/components/brew-row';
 import { Button } from '@/components/button';
@@ -55,6 +56,20 @@ export default function BeanDetailScreen() {
   const fresh = freshnessOf(bean.roastDate);
   const bag = bagStatus(bean, beanBrews);
   const [from, to] = RoastGradients[bean.roastLevel];
+
+  // Finishing a bag is the moment to decide if you liked it.
+  function toggleFinished() {
+    const finishing = !bean!.isFinished;
+    updateBean(bean!.id, { isFinished: finishing });
+    if (finishing && bean!.grade === undefined) router.push({ pathname: '/bean/grade', params: { id: bean!.id } });
+  }
+
+  // A finished bag's verdict matters most, so it goes first. On the shelf, the
+  // recipe comes first and the verdict waits until there's a brew to judge by.
+  const verdict = <BagGradeSection bean={bean} brews={beanBrews} />;
+  const verdictFirst = bean.isFinished;
+  const showVerdict =
+    bean.isFinished || beanBrews.length > 0 || bean.grade !== undefined || bean.buyAgain !== undefined;
 
   async function onDelete() {
     const ok = await confirm({
@@ -154,6 +169,8 @@ export default function BeanDetailScreen() {
           />
         </View>
 
+        {showVerdict && verdictFirst && verdict}
+
         {bean.notes.length > 0 && (
           <Section title="Roaster’s notes">
             <ChipWrap>
@@ -230,12 +247,14 @@ export default function BeanDetailScreen() {
           </Card>
         )}
 
+        {showVerdict && !verdictFirst && verdict}
+
         <View style={styles.actions}>
           <Button
             label={bean.isFinished ? 'Put back on the shelf' : 'Mark bag as finished'}
             icon={bean.isFinished ? 'restore' : 'archive'}
             variant="secondary"
-            onPress={() => updateBean(bean.id, { isFinished: !bean.isFinished })}
+            onPress={toggleFinished}
           />
           <Button label="Delete bean" icon="trash" variant="danger" onPress={onDelete} />
         </View>
