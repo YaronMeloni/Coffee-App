@@ -25,7 +25,7 @@
       "favicon": "./assets/images/favicon.png",
       "name": "Dialed",
       "backgroundColor": "#F5EFE6",
-      "themeColor": "#F5EFE6"
+      "description": "Dial in every bag of coffee: log extractions, get a coach's next step, and remember the best recipe for each bean."
     },
     "plugins": [
       "expo-router",

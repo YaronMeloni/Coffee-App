@@ -37,21 +37,49 @@ time tell you whether grind is the problem.
 It speaks in *your* grinder's numbers: set the grind step and whether lower means
 finer in **Settings**.
 
-## Run it on your iPhone
+## Install it on your iPhone (free, no computer needed)
+
+Dialed runs as a home-screen app: its own icon, full screen, and it works offline.
+Your coffee data is saved on the phone.
+
+**One-time hosting on Vercel (free):**
+
+1. Go to [vercel.com](https://vercel.com) and **Continue with GitHub**.
+2. **Add New… → Project**, find **Coffee-App** and click **Import**.
+   If it isn't listed, click **Adjust GitHub App Permissions** and give Vercel access to the repo.
+3. Leave every setting as it is (`vercel.json` already sets the build) and click **Deploy**.
+4. When it finishes you get an address like `https://coffee-app-xxxx.vercel.app`.
+
+**Add it to the Home Screen:**
+
+1. Open that address in **Safari** on the iPhone.
+2. Tap **Share** (the square with the arrow), then **Add to Home Screen**.
+   If you see **Open as Web App**, leave it on. Tap **Add**.
+3. Open **Dialed** from the Home Screen. Once it has opened with internet,
+   it also works with no signal.
+
+Every push to `main` redeploys automatically. The app picks up the new version the
+next time it opens with internet.
+
+> Your beans and extractions live in that Home Screen app on that phone.
+> Deleting the icon deletes the data with it.
+
+### Run the development version (Expo Go)
 
 1. Install **Expo Go** from the App Store on your iPhone (free).
 2. On any computer (Windows, Mac or Linux) with [Node.js](https://nodejs.org) installed:
 
    ```bash
    npm install
-   npx expo start --tunnel
+   npx expo start
    ```
 
-3. Scan the QR code with your iPhone's Camera app. Dialed opens in Expo Go.
+3. Scan the QR code with your iPhone's **Camera** app and tap **Open in Expo Go**.
+   If it can't connect, stop it with Ctrl+C and run `npx expo start --tunnel` instead.
 4. On first launch, tap **Explore with sample beans** to try it with realistic data.
 
-No computer? The app can be published to Expo's servers with `eas update` and opened
-straight from Expo Go on the phone. That is the next stage.
+On Windows, if PowerShell says *running scripts is disabled*, run
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and answer **Y**.
 
 ### Preview in a browser
 
@@ -65,6 +93,7 @@ npx expo start --web
 npm test           # dial-in coach + recipe logic unit tests
 npm run typecheck  # TypeScript
 npm run lint       # ESLint (Expo + React Compiler rules)
+npm run build:web  # production web build in dist/ (+ offline service worker)
 ```
 
 ### Project structure
@@ -82,15 +111,18 @@ src/
   data/                Types, persistent store (zustand + AsyncStorage), sample data
   lib/                 Dial-in coach, smart starting recipes, freshness, formatting
   theme/               Colour palettes (light + dark), type, spacing
+public/                Web page template, manifest and icons for the home-screen app
+scripts/               Offline service worker + the build step that fills in its file list
+assets/brand/icon.svg  Master artwork for every app icon
 ```
 
 ## Roadmap
 
 - [x] **Stage 1:** Beans, extractions, dial-in coach, recipes, dial-in map, light & dark mode
-- [ ] **Stage 2:** Run from the cloud on iPhone (EAS Update), app icon & splash
+- [x] **Stage 2:** App icon; free home-screen app that works offline (Vercel)
 - [ ] **Stage 3:** Equipment: several grinders and brewers, °F support
 - [ ] **Stage 4:** Insights: which origins, processes and roasters you love most
 - [ ] **Stage 5:** Scan a bag label with the camera to add a bean; bean photos
 - [ ] **Stage 6:** Backup & sync across devices; CSV export
 - [ ] **Stage 7:** Home-screen widget, Live Activity shot timer, Siri "log a shot"
-- [ ] **Stage 8:** TestFlight & App Store
+- [ ] **Stage 8:** Native app through TestFlight & the App Store (Apple Developer Program)

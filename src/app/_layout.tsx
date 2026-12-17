@@ -1,19 +1,21 @@
-import {
-  Fraunces_500Medium,
-  Fraunces_500Medium_Italic,
-  Fraunces_600SemiBold,
-  Fraunces_700Bold,
-  useFonts,
-} from '@expo-google-fonts/fraunces';
+// Import each weight from its own entry point so only these four font files
+// are bundled (the package index pulls in all eighteen).
+import { Fraunces_500Medium } from '@expo-google-fonts/fraunces/500Medium';
+import { Fraunces_500Medium_Italic } from '@expo-google-fonts/fraunces/500Medium_Italic';
+import { Fraunces_600SemiBold } from '@expo-google-fonts/fraunces/600SemiBold';
+import { Fraunces_700Bold } from '@expo-google-fonts/fraunces/700Bold';
+import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
 import { useStore } from '@/data/store';
+import { registerServiceWorker } from '@/lib/pwa';
 import { useTheme } from '@/theme/use-theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+registerServiceWorker();
 
 export default function RootLayout() {
   const { c, isDark } = useTheme();
