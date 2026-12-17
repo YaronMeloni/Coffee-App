@@ -11,12 +11,14 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
 import { useStore } from '@/data/store';
+import { captureInstallPrompt } from '@/lib/install-prompt';
 import { registerServiceWorker } from '@/lib/pwa';
 import { startCloudSync, useCloud } from '@/sync/cloud';
 import { useTheme } from '@/theme/use-theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 registerServiceWorker();
+captureInstallPrompt();
 
 export default function RootLayout() {
   const { c, isDark } = useTheme();

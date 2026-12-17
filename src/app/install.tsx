@@ -4,11 +4,14 @@ import { Image, Platform, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
+import { InstallCoach, type CoachTip } from '@/components/install-coach';
 import { Card, Screen, SheetHeader } from '@/components/screen';
 import { Segmented } from '@/components/segmented';
+import { Tap } from '@/components/tap';
 import { AppText } from '@/components/text';
-import { APP_HOST, installContext, shareApp, type ShareResult } from '@/lib/app-link';
+import { APP_HOST, APP_URL, copyText, inSafari, installContext, shareApp, type ShareResult } from '@/lib/app-link';
 import type { IconName } from '@/lib/icons';
+import { promptInstall, useInstallPrompt } from '@/lib/install-prompt';
 import { Radius, Spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -16,11 +19,76 @@ type Phone = 'ios' | 'android';
 
 const ICON = require('@/assets/images/icon-192.png');
 
+const IOS_TAPS = ['Share', 'Add to Home Screen', 'Add'];
+const ANDROID_TAPS = ['⋮ Menu', 'Add to Home screen', 'Install'];
+
 /** Step-by-step guide to putting Dialed on a phone's Home Screen. This is the page friends get sent. */
 export default function InstallScreen() {
   const context = installContext();
   const [phone, setPhone] = useState<Phone>(context.phone === 'android' ? 'android' : 'ios');
+  const [tip, setTip] = useState<CoachTip | null>(null);
+  const offer = useInstallPrompt();
   const { c } = useTheme();
+  // Only Safari on an iPhone, or Chrome on an Android phone, has its button where the pointer aims.
+  const safari = context.phone === 'ios' && inSafari();
+  const pointHere = (phone === 'ios' && safari) || (phone === 'android' && context.phone === 'android');
+  const notSafari = phone === 'ios' && context.phone === 'ios' && !context.installed && !safari;
+
+  // The browser's buttons can't be pressed by the page. Show where they are instead.
+  const showIosTap = (current: number) =>
+    setTip(
+      notSafari
+        ? {
+            title: 'Open this page in Safari first',
+            detail: 'Tap the address in step 1 to copy it, then paste it into Safari’s address bar.',
+          }
+        : {
+            title:
+              current === 0
+                ? pointHere
+                  ? 'Safari’s Share button is down here'
+                  : 'Share is in Safari’s bottom bar'
+                : 'First tap Share in Safari’s bottom bar',
+            detail: [
+              'It’s the square with an arrow. Only see the address? Tap ••• first.',
+              'Add to Home Screen is in the list that opens. Scroll down if you don’t see it.',
+              'Then tap Add to Home Screen, and Add at the top right.',
+            ][current],
+            taps: IOS_TAPS,
+            current,
+            point: pointHere ? 'down' : undefined,
+          },
+    );
+
+  // Chrome can do steps 2 to 4 itself when it has offered to install.
+  const showAndroidTap = async (current: number) => {
+    if (offer.canInstall && (await promptInstall()) !== 'unavailable') return;
+    setTip({
+      title:
+        current === 0
+          ? pointHere
+            ? 'Chrome’s ⋮ menu is up here'
+            : 'The ⋮ menu is at the top right of Chrome'
+          : 'First open Chrome’s ⋮ menu',
+      detail: [
+        'Next to the address bar. In it, tap Add to Home screen or Install app.',
+        'It’s at the top right. Add to Home screen (or Install app) is in that menu.',
+        'Then tap Add to Home screen, then Install.',
+      ][current],
+      taps: ANDROID_TAPS,
+      current,
+      point: pointHere ? 'up-right' : undefined,
+    });
+  };
+
+  const showHomeScreenTip = () =>
+    setTip({
+      title: 'Find Dialed on your Home Screen',
+      detail:
+        phone === 'ios'
+          ? 'Go to your Home Screen and tap the Dialed icon. Create your account there, not in Safari.'
+          : 'Tap the Dialed icon on your Home Screen or in your list of apps.',
+    });
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -44,6 +112,30 @@ export default function InstallScreen() {
           </AppText>
         </View>
 
+        {offer.justInstalled ? (
+          <Card style={styles.installed}>
+            <Icon name="check" size={18} color={c.good} weight="bold" />
+            <AppText variant="subhead" style={{ flex: 1 }}>
+              Dialed is installed. Open it from your Home Screen, then create your free account.
+            </AppText>
+          </Card>
+        ) : offer.canInstall && !context.installed ? (
+          <Card style={{ gap: Spacing.md }}>
+            <View style={styles.row}>
+              <View style={[styles.badge, { backgroundColor: c.accentSoft }]}>
+                <Icon name="addToHome" size={18} color={c.accent} weight="semibold" />
+              </View>
+              <View style={{ flex: 1, gap: 4 }}>
+                <AppText variant="headline">Install in one tap</AppText>
+                <AppText variant="subhead" tone="inkSoft">
+                  Your browser can add Dialed to your Home Screen for you.
+                </AppText>
+              </View>
+            </View>
+            <Button label="Install Dialed" icon="addToHome" size="lg" onPress={() => promptInstall()} />
+          </Card>
+        ) : null}
+
         {context.installed ? (
           <Card style={styles.installed}>
             <Icon name="check" size={18} color={c.good} weight="bold" />
@@ -65,41 +157,48 @@ export default function InstallScreen() {
         <Card style={{ gap: Spacing.xl }}>
           {phone === 'ios' ? (
             <>
-              <Step n={1} title="Open the link in Safari" detail="On iPhone it has to be Safari. The address is:">
-                <Hint icon="link" label={APP_HOST} />
+              <Step
+                n={1}
+                title="Open the link in Safari"
+                detail={
+                  notSafari
+                    ? 'You’re in another browser right now. Tap the address to copy it, then paste it into Safari.'
+                    : 'On iPhone it has to be Safari. Tap the address to copy it:'
+                }>
+                <LinkHint />
               </Step>
               <Step
                 n={2}
                 title="Tap the Share button"
                 detail="It’s at the bottom of the screen. Don’t see it? Tap ••• first, then Share.">
-                <Hint icon="share" label="Share" />
+                <Hint icon="share" label="Share" onPress={() => showIosTap(0)} />
               </Step>
               <Step n={3} title="Tap Add to Home Screen" detail="Scroll down the list if you need to.">
-                <Hint icon="addToHome" label="Add to Home Screen" />
+                <Hint icon="addToHome" label="Add to Home Screen" onPress={() => showIosTap(1)} />
               </Step>
               <Step n={4} title="Tap Add" detail="Top right. If you see “Open as Web App”, leave it switched on.">
-                <Hint label="Add" strong />
+                <Hint label="Add" strong onPress={() => showIosTap(2)} />
               </Step>
               <Step n={5} title="Open Dialed from your Home Screen" detail="It opens full screen and works offline.">
-                <AppIconHint />
+                <AppIconHint onPress={showHomeScreenTip} />
               </Step>
             </>
           ) : (
             <>
-              <Step n={1} title="Open the link in Chrome" detail="The address is:">
-                <Hint icon="link" label={APP_HOST} />
+              <Step n={1} title="Open the link in Chrome" detail="Tap the address to copy it:">
+                <LinkHint />
               </Step>
               <Step n={2} title="Tap the ⋮ menu" detail="Top right of the screen.">
-                <Hint icon="moreVertical" label="Menu" />
+                <Hint icon="moreVertical" label="Menu" onPress={() => showAndroidTap(0)} />
               </Step>
               <Step n={3} title="Tap Add to Home screen" detail="Some phones call it Install app.">
-                <Hint icon="addToHome" label="Add to Home screen" />
+                <Hint icon="addToHome" label="Add to Home screen" onPress={() => showAndroidTap(1)} />
               </Step>
               <Step n={4} title="Tap Install" detail="Or Add, depending on your phone.">
-                <Hint label="Install" strong />
+                <Hint label="Install" strong onPress={() => showAndroidTap(2)} />
               </Step>
               <Step n={5} title="Open Dialed from your Home Screen" detail="It opens full screen and works offline.">
-                <AppIconHint />
+                <AppIconHint onPress={showHomeScreenTip} />
               </Step>
             </>
           )}
@@ -127,6 +226,7 @@ export default function InstallScreen() {
 
         <ShareCard />
       </Screen>
+      <InstallCoach tip={tip} onClose={() => setTip(null)} />
     </View>
   );
 }
@@ -153,27 +253,86 @@ function Step({ n, title, detail, children }: { n: number; title: string; detail
   );
 }
 
-/** A small picture of the button or address to look for on screen. */
-function Hint({ icon, label, strong }: { icon?: IconName; label: string; strong?: boolean }) {
+/** The button or address to look for on screen. Tapping it helps with that step. */
+function Hint({
+  icon,
+  label,
+  strong,
+  onPress,
+}: {
+  icon?: IconName;
+  label: string;
+  strong?: boolean;
+  onPress: () => void;
+}) {
   const { c } = useTheme();
   return (
-    <View style={[styles.hint, { backgroundColor: c.surfaceAlt, borderColor: c.line }]}>
+    <Tap
+      onPress={onPress}
+      accessibilityLabel={label}
+      accessibilityHint="Shows where to find it"
+      style={[styles.hint, { backgroundColor: c.surfaceAlt, borderColor: c.line }]}>
       {icon && <Icon name={icon} size={16} color={c.accent} weight="semibold" />}
       <AppText variant="callout" weight={strong ? '700' : '500'} color={strong ? c.accent : c.ink}>
         {label}
       </AppText>
+    </Tap>
+  );
+}
+
+/** The app's address. Tapping copies it (in the native app, it opens the share sheet). */
+function LinkHint() {
+  const { c } = useTheme();
+  const [copied, setCopied] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (copied === null) return;
+    const timer = setTimeout(() => setCopied(null), 2500);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  const press = async () => {
+    if (Platform.OS !== 'web') {
+      await shareApp();
+      return;
+    }
+    setCopied(await copyText(APP_URL));
+  };
+
+  return (
+    <View style={{ gap: 6, alignItems: 'flex-start' }}>
+      <Tap
+        onPress={press}
+        accessibilityLabel={`Copy the address ${APP_HOST}`}
+        style={[
+          styles.hint,
+          copied
+            ? { backgroundColor: c.accentSoft, borderColor: c.accent }
+            : { backgroundColor: c.surfaceAlt, borderColor: c.line },
+        ]}>
+        <Icon name={copied ? 'check' : 'link'} size={16} color={c.accent} weight="semibold" />
+        <AppText variant="callout" weight="500">
+          {copied ? 'Link copied' : APP_HOST}
+        </AppText>
+        {!copied && <Icon name="copy" size={15} color={c.inkSoft} />}
+      </Tap>
+      {copied === false && (
+        <AppText variant="footnote" tone="inkSoft">
+          Couldn’t copy here. Type it into the address bar: {APP_HOST}
+        </AppText>
+      )}
     </View>
   );
 }
 
-function AppIconHint() {
+function AppIconHint({ onPress }: { onPress: () => void }) {
   return (
-    <View style={styles.homeIcon}>
+    <Tap onPress={onPress} accessibilityLabel="Dialed icon" style={styles.homeIcon}>
       <Image source={ICON} style={styles.smallIcon} />
       <AppText variant="caption" tone="inkSoft">
         Dialed
       </AppText>
-    </View>
+    </Tap>
   );
 }
 

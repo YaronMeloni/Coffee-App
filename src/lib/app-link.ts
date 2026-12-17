@@ -26,11 +26,32 @@ export async function shareApp(): Promise<ShareResult> {
       if (error instanceof Error && error.name === 'AbortError') return 'cancelled';
     }
   }
+  return (await copyText(`${SHARE_TEXT} ${INSTALL_URL}`)) ? 'copied' : 'failed';
+}
+
+/** Web only: copies text to the clipboard. Returns false if the browser won't allow it. */
+export async function copyText(text: string): Promise<boolean> {
+  if (typeof navigator === 'undefined' || typeof document === 'undefined') return false;
   try {
-    await navigator.clipboard.writeText(`${SHARE_TEXT} ${INSTALL_URL}`);
-    return 'copied';
+    await navigator.clipboard.writeText(text);
+    return true;
   } catch {
-    return 'failed';
+    // Older and in-app browsers: copy from a hidden text field instead.
+  }
+  try {
+    const field = document.createElement('textarea');
+    field.value = text;
+    field.setAttribute('readonly', '');
+    field.style.position = 'fixed';
+    field.style.opacity = '0';
+    document.body.appendChild(field);
+    field.select();
+    field.setSelectionRange(0, text.length);
+    const copied = document.execCommand('copy');
+    field.remove();
+    return copied;
+  } catch {
+    return false;
   }
 }
 
@@ -51,4 +72,17 @@ export function installContext(): { installed: boolean; phone: PhoneKind } {
     window.matchMedia?.('(display-mode: standalone)').matches === true ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true;
   return { installed, phone: ios ? 'ios' : android ? 'android' : 'other' };
+}
+
+/**
+ * On iPhone, is this Safari itself rather than Chrome, Firefox or an app's
+ * built-in browser (Instagram, Facebook...)? Safari is the dependable way to
+ * add a site to the Home Screen.
+ */
+export function inSafari(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent;
+  const otherBrowser =
+    /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|DuckDuckGo|GSA\/|YaBrowser|Instagram|FBAN|FBAV|LinkedInApp|Line\/|Snapchat|musical_ly|BytedanceWebview|Twitter/;
+  return /Safari\//.test(ua) && /Version\//.test(ua) && !otherBrowser.test(ua);
 }
