@@ -12,6 +12,7 @@ import { useEffect } from 'react';
 
 import { useStore } from '@/data/store';
 import { registerServiceWorker } from '@/lib/pwa';
+import { startCloudSync, useCloud } from '@/sync/cloud';
 import { useTheme } from '@/theme/use-theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -26,10 +27,13 @@ export default function RootLayout() {
     Fraunces_700Bold,
   });
   const hydrated = useStore((s) => s.hydrated);
-  const ready = (fontsLoaded || !!fontError) && hydrated;
+  const cloudHydrated = useCloud((s) => s.hydrated);
+  const ready = (fontsLoaded || !!fontError) && hydrated && cloudHydrated;
 
   useEffect(() => {
-    if (ready) SplashScreen.hideAsync().catch(() => {});
+    if (!ready) return;
+    SplashScreen.hideAsync().catch(() => {});
+    startCloudSync();
   }, [ready]);
 
   if (!ready) return null;
@@ -50,6 +54,7 @@ export default function RootLayout() {
         <Stack.Screen name="bean/edit" options={{ presentation: 'modal' }} />
         <Stack.Screen name="brew/new" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="account" options={{ presentation: 'modal' }} />
       </Stack>
     </ThemeProvider>
   );

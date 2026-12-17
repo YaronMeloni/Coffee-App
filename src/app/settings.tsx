@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
+import { AccountCard } from '@/components/account-card';
 import { Button } from '@/components/button';
 import { Field } from '@/components/field';
 import { Card, FormLabel, Screen, Section, SheetHeader } from '@/components/screen';
@@ -8,6 +9,7 @@ import { Segmented } from '@/components/segmented';
 import { AppText } from '@/components/text';
 import { useStore } from '@/data/store';
 import { confirm } from '@/lib/confirm';
+import { cloudEnabled, useCloud } from '@/sync/cloud';
 import { Spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -20,12 +22,15 @@ export default function SettingsScreen() {
   const eraseAll = useStore((s) => s.eraseAll);
   const beanCount = useStore((s) => s.beans.length);
   const brewCount = useStore((s) => s.brews.length);
+  const signedIn = useCloud((s) => s.userId !== null);
   const { c } = useTheme();
 
   async function onErase() {
     const ok = await confirm({
       title: 'Erase everything?',
-      message: `This deletes ${beanCount} beans and ${brewCount} extractions from this device. This can’t be undone.`,
+      message: signedIn
+        ? `This deletes ${beanCount} beans and ${brewCount} extractions from this phone and from your account, on all your devices. This can’t be undone.`
+        : `This deletes ${beanCount} beans and ${brewCount} extractions from this device. This can’t be undone.`,
       confirmLabel: 'Erase',
       destructive: true,
     });
@@ -36,6 +41,12 @@ export default function SettingsScreen() {
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <SheetHeader title="Settings" onCancel={() => router.back()} onSave={() => router.back()} saveLabel="Done" />
       <Screen tabScreen={false} automaticallyAdjustKeyboardInsets contentStyle={{ paddingTop: Spacing.lg }}>
+        {cloudEnabled && (
+          <Section title="Account">
+            <AccountCard />
+          </Section>
+        )}
+
         <Section title="Your grinder">
           <AppText variant="subhead" tone="inkSoft" style={{ marginTop: -Spacing.xs }}>
             The coach speaks in your grinder’s numbers, so tell it how your dial works.
@@ -70,7 +81,12 @@ export default function SettingsScreen() {
         <Section title="Your data">
           <Card style={{ gap: Spacing.md }}>
             <AppText variant="subhead" tone="inkSoft">
-              {beanCount} beans and {brewCount} extractions, stored privately on this device. No account needed.
+              {beanCount} beans and {brewCount} extractions,{' '}
+              {signedIn
+                ? 'saved to your account and on this phone.'
+                : cloudEnabled
+                  ? 'stored only on this phone.'
+                  : 'stored privately on this device. No account needed.'}
             </AppText>
             <Button label="Add sample beans" variant="secondary" icon="add" onPress={loadSampleData} />
             <Button label="Erase everything" variant="danger" icon="trash" onPress={onErase} />

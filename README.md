@@ -17,7 +17,7 @@ without needing a Mac.
 | **Dial-in coach** | Reads how it tasted against how it was brewed and suggests **one** change for the next brew, e.g. *"Sour and quick: grind one step finer, 13 → 12"*. One tap applies it. |
 | **Your recipe** | The best brew for each bean and method, ready to repeat. |
 | **Dial-in map** | Every brew of a bean plotted by grind × temperature and shaded by cup score, so you can *see* the sweet spot. |
-| **Private** | Everything is stored on the phone. No account, no sign-in. |
+| **Your account** | Optional free account: your journal is saved online and comes back after deleting the app or changing phones. Friends get their own account, beans and grinder. Works offline. |
 
 ### How the coach thinks
 
@@ -61,8 +61,8 @@ Your coffee data is saved on the phone.
 Every push to `main` redeploys automatically. The app picks up the new version the
 next time it opens with internet.
 
-> Your beans and extractions live in that Home Screen app on that phone.
-> Deleting the icon deletes the data with it.
+> Without an account, your journal lives only in that Home Screen app on that phone, and
+> deleting the icon deletes it. Create a free account (Settings → Account) to keep it safe.
 
 ### Run the development version (Expo Go)
 
@@ -87,10 +87,39 @@ On Windows, if PowerShell says *running scripts is disabled*, run
 npx expo start --web
 ```
 
+## Accounts and cloud saving
+
+Signing in saves the journal (beans, extractions, grinder settings) to an online
+database, so it survives deleting the app and follows you to a new phone. Every
+person has their own account, so friends keep their own beans and grinder.
+
+- **Offline first:** everything is saved on the phone straight away and synced in
+  the background, when you're back online, when the app opens and every couple of minutes.
+- **Private:** the database's row-level security only lets each account read and
+  change its own records.
+- **Sign out** removes the journal from that phone only. **Delete account** removes
+  the account and everything in it.
+
+### One-time Supabase setup (free plan)
+
+1. Create a project at [supabase.com](https://supabase.com) (Free plan).
+2. **Authentication → Sign In / Providers → Email:** turn **off** "Confirm email" and save.
+   (Supabase's built-in email service only sends to your own team, so friends could
+   never confirm. Sign-in is email + password, no emails needed.)
+3. **SQL Editor → New query:** paste [`supabase/schema.sql`](supabase/schema.sql) and **Run**.
+4. Put the project's **URL** and **publishable key** in [`src/sync/config.ts`](src/sync/config.ts)
+   (or set `EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_KEY`). Both are public by
+   design; never use the secret / `service_role` key in the app.
+
+While those two values are empty, the app hides accounts and keeps everything on the device.
+
+> On the free plan Supabase pauses a project after a week with no activity. Nothing is
+> lost: un-pause it from the Supabase dashboard. The app keeps working on the phone meanwhile.
+
 ## Development
 
 ```bash
-npm test           # dial-in coach + recipe logic unit tests
+npm test           # dial-in coach, recipe logic and sync engine unit tests
 npm run typecheck  # TypeScript
 npm run lint       # ESLint (Expo + React Compiler rules)
 npm run build:web  # production web build in dist/ (+ offline service worker)
@@ -109,10 +138,12 @@ src/
     settings.tsx       Grinder setup, sample data, erase
   components/          UI building blocks (stepper, shot timer, dial-in map…)
   data/                Types, persistent store (zustand + AsyncStorage), sample data
+  sync/                Accounts + offline-first cloud sync (Supabase)
   lib/                 Dial-in coach, smart starting recipes, freshness, formatting
   theme/               Colour palettes (light + dark), type, spacing
 public/                Web page template, manifest and icons for the home-screen app
 scripts/               Offline service worker + the build step that fills in its file list
+supabase/schema.sql    Database table, row-level security and account deletion
 assets/brand/icon.svg  Master artwork for every app icon
 ```
 
@@ -123,6 +154,7 @@ assets/brand/icon.svg  Master artwork for every app icon
 - [ ] **Stage 3:** Equipment: several grinders and brewers, °F support
 - [ ] **Stage 4:** Insights: which origins, processes and roasters you love most
 - [ ] **Stage 5:** Scan a bag label with the camera to add a bean; bean photos
-- [ ] **Stage 6:** Backup & sync across devices; CSV export
+- [x] **Stage 6:** Accounts & cloud saving across devices (Supabase)
+- [ ] **Stage 6b:** CSV export
 - [ ] **Stage 7:** Home-screen widget, Live Activity shot timer, Siri "log a shot"
 - [ ] **Stage 8:** Native app through TestFlight & the App Store (Apple Developer Program)

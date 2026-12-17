@@ -46,6 +46,16 @@ export const ICONS = {
   up: { ios: 'arrow.up', web: 'arrow_upward' },
   down: { ios: 'arrow.down', web: 'arrow_downward' },
   chart: { ios: 'chart.dots.scatter', web: 'scatter_plot' },
+  cloud: { ios: 'icloud', web: 'cloud' },
+  cloudDone: { ios: 'checkmark.icloud', web: 'cloud_done' },
+  cloudOff: { ios: 'icloud.slash', web: 'cloud_off' },
+  cloudSync: { ios: 'arrow.triangle.2.circlepath.icloud', web: 'cloud_sync' },
+  cloudUpload: { ios: 'icloud.and.arrow.up', web: 'cloud_upload' },
+  warning: { ios: 'exclamationmark.triangle', web: 'warning' },
+  logout: { ios: 'rectangle.portrait.and.arrow.right', web: 'logout' },
+  lock: { ios: 'lock', web: 'lock' },
+  eye: { ios: 'eye', web: 'visibility' },
+  eyeOff: { ios: 'eye.slash', web: 'visibility_off' },
 } satisfies Record<string, { ios: SFSymbol; web: string }>;
 
 export type IconName = keyof typeof ICONS;

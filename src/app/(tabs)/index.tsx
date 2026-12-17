@@ -13,6 +13,7 @@ import { Card, Screen, ScreenHeader, Section } from '@/components/screen';
 import { CircleButton } from '@/components/tap';
 import { AppText } from '@/components/text';
 import { useStore } from '@/data/store';
+import { cloudEnabled, useCloud } from '@/sync/cloud';
 import type { Bean } from '@/data/types';
 import { RECIPE_LABELS } from '@/lib/dial-in';
 import { formatChangeValue } from '@/components/advice-card';
@@ -29,6 +30,7 @@ export default function TodayScreen() {
   const brews = useStore((s) => s.brews);
   const settings = useStore((s) => s.settings);
   const loadSampleData = useStore((s) => s.loadSampleData);
+  const signedIn = useCloud((s) => s.userId !== null);
   const now = useNow();
 
   const settingsButton = <CircleButton icon="settings" label="Settings" onPress={() => router.push('/settings')} />;
@@ -42,6 +44,14 @@ export default function TodayScreen() {
           body="Add the beans on your shelf, log each extraction, and Dialed learns the grind and temperature each coffee likes best.">
           <Button label="Add your first bean" icon="add" size="lg" onPress={() => router.push('/bean/edit')} />
           <Button label="Explore with sample beans" variant="secondary" size="lg" onPress={loadSampleData} />
+          {cloudEnabled && !signedIn && (
+            <Button
+              label="I already have an account"
+              variant="ghost"
+              icon="cloud"
+              onPress={() => router.push('/account?mode=signin')}
+            />
+          )}
         </EmptyState>
       </Screen>
     );
@@ -83,6 +93,8 @@ export default function TodayScreen() {
         <Stat value={`${dialedCount}/${shelf.length}`} label="beans dialed in" />
       </View>
 
+      {brews.length > 0 && <CloudNudge />}
+
       {shelf.length > 0 && (
         <Section title="On the shelf" action="All beans" onAction={() => router.navigate('/beans')}>
           <ScrollView
@@ -107,6 +119,45 @@ export default function TodayScreen() {
         </Section>
       )}
     </Screen>
+  );
+}
+
+/** Reminds people whose journal lives only on this phone to save it to an account. */
+function CloudNudge() {
+  const { c } = useTheme();
+  const status = useCloud((s) => s.status);
+  const signedIn = useCloud((s) => s.userId !== null);
+  const dismissed = useCloud((s) => s.nudgeDismissed);
+  const expired = status === 'signed-out';
+  if (!cloudEnabled || (signedIn && !expired) || (dismissed && !expired)) return null;
+
+  return (
+    <Card style={{ gap: Spacing.md }}>
+      <View style={styles.nudgeRow}>
+        <View style={[styles.nudgeBadge, { backgroundColor: c.accentSoft }]}>
+          <Icon name={expired ? 'warning' : 'cloudUpload'} size={18} color={c.accent} weight="semibold" />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <AppText variant="headline">{expired ? 'You’re signed out' : 'Your journal lives only on this phone'}</AppText>
+          <AppText variant="subhead" tone="inkSoft">
+            {expired
+              ? 'Sign in again so new extractions keep saving to your account.'
+              : 'Create a free account to keep it safe if you delete the app or change phones.'}
+          </AppText>
+        </View>
+      </View>
+      <View style={styles.nudgeButtons}>
+        <Button
+          label={expired ? 'Sign in' : 'Save my journal'}
+          icon="cloud"
+          style={{ flex: 1 }}
+          onPress={() => router.push(expired ? '/account?mode=signin' : '/account?mode=signup')}
+        />
+        {!expired && (
+          <Button label="Not now" variant="ghost" onPress={() => useCloud.setState({ nudgeDismissed: true })} />
+        )}
+      </View>
+    </Card>
   );
 }
 
@@ -182,6 +233,9 @@ function NextBrewHero({ bean, draft }: { bean: Bean; draft: BrewDraft }) {
 }
 
 const styles = StyleSheet.create({
+  nudgeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.md },
+  nudgeBadge: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  nudgeButtons: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   hero: { borderRadius: Radius.xl, padding: Spacing.xl, gap: Spacing.lg, overflow: 'hidden' },
   heroGlyph: { position: 'absolute', right: -70, top: -50 },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
