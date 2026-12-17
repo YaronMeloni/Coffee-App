@@ -7,6 +7,7 @@ import { BeanGlyph } from '@/components/bean-glyph';
 import { BrewRow } from '@/components/brew-row';
 import { Button } from '@/components/button';
 import { EmptyState } from '@/components/empty-state';
+import { InstallBanner } from '@/components/install-banner';
 import { Icon } from '@/components/icon';
 import { RecipeGrid } from '@/components/recipe-grid';
 import { Card, Screen, ScreenHeader, Section } from '@/components/screen';
@@ -39,6 +40,7 @@ export default function TodayScreen() {
     return (
       <Screen>
         <ScreenHeader eyebrow={formatLongToday(now)} title={greeting(now)} right={settingsButton} />
+        <InstallBanner />
         <EmptyState
           title="Your coffee journal starts here"
           body="Add the beans on your shelf, log each extraction, and Dialed learns the grind and temperature each coffee likes best.">
@@ -74,6 +76,7 @@ export default function TodayScreen() {
   return (
     <Screen>
       <ScreenHeader eyebrow={formatLongToday(now)} title={greeting(now)} right={settingsButton} />
+      <InstallBanner />
 
       {nextBean && draft ? (
         <NextBrewHero bean={nextBean} draft={draft} />

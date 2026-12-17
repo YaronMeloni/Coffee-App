@@ -55,6 +55,7 @@ export default function RootLayout() {
         <Stack.Screen name="brew/new" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
         <Stack.Screen name="account" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="install" />
       </Stack>
     </ThemeProvider>
   );

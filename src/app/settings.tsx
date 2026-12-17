@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { AccountCard } from '@/components/account-card';
@@ -8,6 +9,7 @@ import { Card, FormLabel, Screen, Section, SheetHeader } from '@/components/scre
 import { Segmented } from '@/components/segmented';
 import { AppText } from '@/components/text';
 import { useStore } from '@/data/store';
+import { shareApp, type ShareResult } from '@/lib/app-link';
 import { confirm } from '@/lib/confirm';
 import { cloudEnabled, useCloud } from '@/sync/cloud';
 import { Spacing } from '@/theme/tokens';
@@ -23,6 +25,7 @@ export default function SettingsScreen() {
   const beanCount = useStore((s) => s.beans.length);
   const brewCount = useStore((s) => s.brews.length);
   const signedIn = useCloud((s) => s.userId !== null);
+  const [shared, setShared] = useState<ShareResult | null>(null);
   const { c } = useTheme();
 
   async function onErase() {
@@ -76,6 +79,29 @@ export default function SettingsScreen() {
               ]}
             />
           </View>
+        </Section>
+
+        <Section title="Share Dialed">
+          <Card style={{ gap: Spacing.md }}>
+            <AppText variant="subhead" tone="inkSoft">
+              Send friends the link. They follow the steps to add Dialed to their Home Screen and get their own
+              private journal and grinder settings.
+            </AppText>
+            <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
+              <Button
+                label="Share with a friend"
+                icon="share"
+                style={{ flex: 1 }}
+                onPress={async () => setShared(await shareApp())}
+              />
+              <Button label="Install steps" variant="secondary" onPress={() => router.push('/install')} />
+            </View>
+            {shared === 'copied' && (
+              <AppText variant="footnote" tone="inkSoft">
+                Link copied. Paste it into a message to a friend.
+              </AppText>
+            )}
+          </Card>
         </Section>
 
         <Section title="Your data">

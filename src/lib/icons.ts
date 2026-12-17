@@ -56,6 +56,14 @@ export const ICONS = {
   lock: { ios: 'lock', web: 'lock' },
   eye: { ios: 'eye', web: 'visibility' },
   eyeOff: { ios: 'eye.slash', web: 'visibility_off' },
+  share: { ios: 'square.and.arrow.up', web: 'ios_share' },
+  addToHome: { ios: 'plus.square', web: 'add_box' },
+  more: { ios: 'ellipsis', web: 'more_horiz' },
+  moreVertical: { ios: 'ellipsis', web: 'more_vert' },
+  phone: { ios: 'iphone', web: 'install_mobile' },
+  link: { ios: 'link', web: 'link' },
+  copy: { ios: 'doc.on.doc', web: 'content_copy' },
+  friends: { ios: 'person.2', web: 'group' },
 } satisfies Record<string, { ios: SFSymbol; web: string }>;
 
 export type IconName = keyof typeof ICONS;

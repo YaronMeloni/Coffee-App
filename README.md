@@ -40,7 +40,13 @@ finer in **Settings**.
 ## Install it on your iPhone (free, no computer needed)
 
 Dialed runs as a home-screen app: its own icon, full screen, and it works offline.
-Your coffee data is saved on the phone.
+
+**Live app:** <https://coffee-app-eta-ten.vercel.app>
+**Install guide to share with friends:** <https://coffee-app-eta-ten.vercel.app/install>
+
+The guide page shows the steps for iPhone (Safari) and Android (Chrome). When someone opens
+the app in a phone's browser instead of from the Home Screen, a banner points them to it.
+In the app, **Settings → Share Dialed → Share with a friend** sends the guide link.
 
 **One-time hosting on Vercel (free):**
 
