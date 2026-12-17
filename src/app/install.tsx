@@ -40,7 +40,7 @@ export default function InstallScreen() {
       notSafari
         ? {
             title: 'Open this page in Safari first',
-            detail: 'Tap the address in step 1 to copy it, then paste it into Safari’s address bar.',
+            detail: 'Tap Copy link in step 1, then paste it into Safari’s address bar.',
           }
         : {
             title:
@@ -162,8 +162,8 @@ export default function InstallScreen() {
                 title="Open the link in Safari"
                 detail={
                   notSafari
-                    ? 'You’re in another browser right now. Tap the address to copy it, then paste it into Safari.'
-                    : 'On iPhone it has to be Safari. Tap the address to copy it:'
+                    ? 'You’re in another browser right now. Copy the link, then paste it into Safari:'
+                    : 'On iPhone it has to be Safari. The address is:'
                 }>
                 <LinkHint />
               </Step>
@@ -185,7 +185,7 @@ export default function InstallScreen() {
             </>
           ) : (
             <>
-              <Step n={1} title="Open the link in Chrome" detail="Tap the address to copy it:">
+              <Step n={1} title="Open the link in Chrome" detail="The address is:">
                 <LinkHint />
               </Step>
               <Step n={2} title="Tap the ⋮ menu" detail="Top right of the screen.">
@@ -273,14 +273,18 @@ function Hint({
       accessibilityHint="Shows where to find it"
       style={[styles.hint, { backgroundColor: c.surfaceAlt, borderColor: c.line }]}>
       {icon && <Icon name={icon} size={16} color={c.accent} weight="semibold" />}
-      <AppText variant="callout" weight={strong ? '700' : '500'} color={strong ? c.accent : c.ink}>
+      <AppText
+        variant="callout"
+        weight={strong ? '700' : '500'}
+        color={strong ? c.accent : c.ink}
+        style={styles.hintLabel}>
         {label}
       </AppText>
     </Tap>
   );
 }
 
-/** The app's address. Tapping copies it (in the native app, it opens the share sheet). */
+/** The app's address, and a button that copies it (in the native app, it opens the share sheet). */
 function LinkHint() {
   const { c } = useTheme();
   const [copied, setCopied] = useState<boolean | null>(null);
@@ -300,25 +304,30 @@ function LinkHint() {
   };
 
   return (
-    <View style={{ gap: 6, alignItems: 'flex-start' }}>
+    <View style={styles.link}>
+      <View style={styles.address}>
+        <Icon name="link" size={16} color={c.accent} weight="semibold" />
+        <AppText variant="callout" weight="600" selectable style={styles.hintLabel}>
+          {APP_HOST}
+        </AppText>
+      </View>
       <Tap
         onPress={press}
-        accessibilityLabel={`Copy the address ${APP_HOST}`}
+        accessibilityLabel={copied ? 'Link copied' : `Copy the link ${APP_HOST}`}
         style={[
           styles.hint,
           copied
             ? { backgroundColor: c.accentSoft, borderColor: c.accent }
             : { backgroundColor: c.surfaceAlt, borderColor: c.line },
         ]}>
-        <Icon name={copied ? 'check' : 'link'} size={16} color={c.accent} weight="semibold" />
-        <AppText variant="callout" weight="500">
-          {copied ? 'Link copied' : APP_HOST}
+        <Icon name={copied ? 'check' : 'copy'} size={16} color={c.accent} weight="semibold" />
+        <AppText variant="callout" weight="500" style={styles.hintLabel}>
+          {copied ? 'Link copied' : 'Copy link'}
         </AppText>
-        {!copied && <Icon name="copy" size={15} color={c.inkSoft} />}
       </Tap>
       {copied === false && (
         <AppText variant="footnote" tone="inkSoft">
-          Couldn’t copy here. Type it into the address bar: {APP_HOST}
+          Couldn’t copy here. Type the address above into the address bar.
         </AppText>
       )}
     </View>
@@ -374,10 +383,14 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.md },
   number: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   badge: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  hintRow: { flexDirection: 'row', marginTop: 6 },
+  hintRow: { alignItems: 'flex-start', marginTop: 6 },
+  hintLabel: { flexShrink: 1 },
+  link: { alignSelf: 'stretch', alignItems: 'flex-start', gap: Spacing.sm },
+  address: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' },
   hint: {
     flexDirection: 'row',
     alignItems: 'center',
+    maxWidth: '100%',
     gap: 6,
     paddingHorizontal: Spacing.md,
     paddingVertical: 7,
