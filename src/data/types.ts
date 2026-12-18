@@ -54,6 +54,11 @@ export interface Recipe {
   preinfusion?: number;
   /** Pour-over only: bloom seconds. */
   bloom?: number;
+  /**
+   * The time window (s) this recipe aims for, e.g. [20, 25] for a faster shot.
+   * Unset means the method's standard window.
+   */
+  targetTime?: [number, number];
 }
 
 export interface Brew extends Recipe {

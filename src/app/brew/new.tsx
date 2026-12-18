@@ -23,7 +23,7 @@ import { adviseNextBrew, applyChanges, RECIPE_LABELS, type Advice, type RecipeCh
 import { draftFor, draftFromBrew, pickDefaultBean, pickDefaultMethod, type BrewDraft, type DraftRecipe } from '@/lib/draft';
 import { formatGrams, formatGrind, formatRatio, formatTemp, formatTime, trimNumber } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
-import { METHOD_ORDER, METHODS, ratioOf } from '@/lib/methods';
+import { customTarget, METHOD_ORDER, METHODS, ratioOf, targetTimeOf } from '@/lib/methods';
 import { Radius, RoastGradients, Spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -110,6 +110,8 @@ export default function NewBrewScreen() {
   function chooseMethod(m: BrewMethod) {
     setMethod(m);
     if (!editing) loadDraft(draftFor(bean, m, brews, settings));
+    // A target set for one method means nothing for another.
+    else setRecipe((r) => ({ ...r, targetTime: undefined }));
   }
 
   function applyPending() {
@@ -139,6 +141,7 @@ export default function NewBrewScreen() {
       time: recipe.time,
       preinfusion: method === 'espresso' ? recipe.preinfusion : undefined,
       bloom: method === 'pourover' ? recipe.bloom : undefined,
+      targetTime: customTarget(method, recipe.targetTime),
       rating: taste.rating,
       balance: taste.balance,
       strength: taste.strength,
@@ -394,8 +397,11 @@ export default function NewBrewScreen() {
             label={spec.timeLabel}
             value={recipe.time}
             onChange={set('time')}
-            target={spec.targetTime}
+            target={targetTimeOf(method, recipe)}
             step={spec.timeStep}
+            standard={spec.targetTime}
+            onTargetChange={(t) => setRecipe((r) => ({ ...r, targetTime: customTarget(method, t) }))}
+            formatTarget={method === 'espresso' ? (v) => `${v} s` : formatTime}
           />
         </View>
 

@@ -1,7 +1,7 @@
 import type { Bean, Brew, Recipe, Settings } from '@/data/types';
 
 import { clamp, formatGrams, formatTemp, formatTime, roundToStep } from './format';
-import { METHODS } from './methods';
+import { METHODS, targetTimeOf } from './methods';
 
 export type AdviceTone = 'dialed' | 'sour' | 'bitter' | 'strength' | 'polish';
 
@@ -22,7 +22,7 @@ export interface Advice {
 type TimeVerdict = 'fast' | 'ok' | 'slow';
 
 function timeVerdict(brew: Brew): TimeVerdict {
-  const [lo, hi] = METHODS[brew.method].targetTime;
+  const [lo, hi] = targetTimeOf(brew.method, brew);
   if (brew.time < lo) return 'fast';
   if (brew.time > hi) return 'slow';
   return 'ok';
@@ -39,7 +39,8 @@ const steps = (n: number) => (n === 1 ? 'one step' : `${n} steps`);
 export function adviseNextBrew(brew: Brew, settings: Settings, bean?: Bean): Advice {
   const spec = METHODS[brew.method];
   const [tMin, tMax] = spec.tempRange;
-  const [timeLo, timeHi] = spec.targetTime;
+  // Your own target for this recipe if you set one, e.g. a faster shot style.
+  const [timeLo, timeHi] = targetTimeOf(brew.method, brew);
   const window = brew.method === 'espresso' ? `${timeLo}–${timeHi} s` : `${formatTime(timeLo)}–${formatTime(timeHi)}`;
   const magnitude = Math.abs(brew.balance);
   const step = settings.grindStep;

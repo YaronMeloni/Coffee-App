@@ -29,6 +29,7 @@ function recipeOf(b: Brew): DraftRecipe {
     preinfusion: b.preinfusion,
     bloom: b.bloom,
     brewer: b.brewer,
+    targetTime: b.targetTime,
   };
 }
 

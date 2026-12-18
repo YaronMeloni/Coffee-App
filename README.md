@@ -12,7 +12,7 @@ without needing a Mac.
 | | |
 |---|---|
 | **Beans** | Each bag gets a card in its roast colour, with freshness (*Day 12 · Peak*) and how much is left in the bag. |
-| **Log an extraction** | Espresso, pour-over, AeroPress and immersion. Big thumb-friendly dials for grind, temperature, dose and yield; a built-in shot timer that buzzes when you enter the target window. |
+| **Log an extraction** | Espresso, pour-over, AeroPress and immersion. Big thumb-friendly dials for grind, temperature, dose and yield; a built-in shot timer that buzzes when you enter the target window. Tap the target to set your own time window for a recipe (say 20–25 s for a fast shot); the coach and timer then aim for it. |
 | **Taste** | Cup score (1–5 beans), balance from sour to bitter, strength, and the flavours you tasted. |
 | **Dial-in coach** | Reads how it tasted against how it was brewed and suggests **one** change for the next brew, e.g. *"Sour and quick: grind one step finer, 13 → 12"*. One tap applies it. |
 | **Your recipe** | The best brew for each bean and method, ready to repeat. |

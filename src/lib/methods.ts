@@ -93,6 +93,19 @@ export const METHODS: Record<BrewMethod, MethodSpec> = {
 
 export const METHOD_ORDER: BrewMethod[] = ['espresso', 'pourover', 'aeropress', 'immersion'];
 
+/** The time window a recipe aims for: its own if you set one, otherwise the method's standard window. */
+export function targetTimeOf(method: BrewMethod, recipe: Pick<Recipe, 'targetTime'>): [number, number] {
+  const t = recipe.targetTime;
+  return t && t[0] >= 0 && t[1] > t[0] ? t : METHODS[method].targetTime;
+}
+
+/** What to store for a recipe's target: nothing when it's just the standard window. */
+export function customTarget(method: BrewMethod, target: [number, number] | undefined): [number, number] | undefined {
+  if (!target || !(target[0] >= 0 && target[1] > target[0])) return undefined;
+  const [lo, hi] = METHODS[method].targetTime;
+  return target[0] === lo && target[1] === hi ? undefined : target;
+}
+
 export function ratioOf(r: Pick<Recipe, 'dose' | 'yield'>): number {
   return r.dose > 0 ? r.yield / r.dose : 0;
 }
