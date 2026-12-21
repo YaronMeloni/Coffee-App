@@ -25,6 +25,7 @@ export function BeanCard({
   /** All brews of this bean, newest first. */
   brews: Brew[];
   width?: number;
+  /** The card's usual height; it grows if a long name needs more room. */
   height?: number;
 }) {
   const { c } = useTheme();
@@ -44,16 +45,22 @@ export function BeanCard({
         colors={[from, to]}
         start={{ x: 0.1, y: 0 }}
         end={{ x: 0.9, y: 1 }}
-        style={[styles.card, { height }, bean.isFinished && { opacity: 0.7 }]}>
+        style={[styles.card, { minHeight: height }, bean.isFinished && { opacity: 0.7 }]}>
         <View style={styles.glyph} pointerEvents="none">
           <BeanGlyph size={170} fill="rgba(255,240,225,0.13)" crease="rgba(0,0,0,0.16)" />
         </View>
 
         <View style={styles.top}>
           {fresh && !bean.isFinished ? (
-            <View style={styles.pill}>
-              <AppText variant="caption" weight="700" color={c.heroInk}>
-                Day {fresh.days} · {fresh.label}
+            // The stage, then how old the coffee is, so "Peak" and "22 days old" can't be misread as a countdown.
+            <View style={styles.fresh} accessible accessibilityLabel={`${fresh.label}, ${fresh.age}`}>
+              <View style={styles.pill}>
+                <AppText variant="caption" weight="700" color={c.heroInk}>
+                  {fresh.label}
+                </AppText>
+              </View>
+              <AppText variant="caption" color="rgba(251,242,231,0.78)" numberOfLines={1} style={styles.age}>
+                {fresh.age}
               </AppText>
             </View>
           ) : bean.isFinished ? (
@@ -117,9 +124,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     overflow: 'hidden',
     gap: Spacing.sm,
+    // Grows past its height when a long name needs the room; cards side by side then match.
+    flexGrow: 1,
   },
   glyph: { position: 'absolute', right: -52, top: -26 },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flex: 1, alignSelf: 'stretch' },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexGrow: 1, alignSelf: 'stretch' },
   pill: {
     alignSelf: 'flex-start',
     backgroundColor: 'rgba(20,10,4,0.28)',
@@ -127,6 +136,8 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: Radius.pill,
   },
+  fresh: { alignSelf: 'flex-start', gap: 3, flexShrink: 1 },
+  age: { paddingLeft: 9 },
   seal: { alignSelf: 'flex-start' },
   track: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.2)', overflow: 'hidden' },
   fill: { height: 4, borderRadius: 2 },

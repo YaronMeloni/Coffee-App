@@ -153,10 +153,10 @@ export default function BeanDetailScreen() {
           <Fact
             icon="leaf"
             label="Freshness"
-            value={fresh ? `Day ${fresh.days} · ${fresh.label}` : 'Unknown'}
+            value={fresh ? fresh.outlook : 'Unknown'}
             hint={
               fresh
-                ? `Roasted ${formatShortDate(parseLocalDate(bean.roastDate!))}. ${fresh.hint}`
+                ? `Roasted ${formatShortDate(parseLocalDate(bean.roastDate!))} (${fresh.ago}). ${fresh.hint}`
                 : 'Add a roast date to track it.'
             }
           />
