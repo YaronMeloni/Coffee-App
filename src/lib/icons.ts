@@ -31,6 +31,7 @@ export const ICONS = {
   heartFill: { ios: 'heart.fill', web: 'favorite' },
   thermometer: { ios: 'thermometer.medium', web: 'thermostat' },
   timer: { ios: 'timer', web: 'timer' },
+  keyboard: { ios: 'keyboard', web: 'keyboard' },
   play: { ios: 'play.fill', web: 'play_arrow' },
   stop: { ios: 'stop.fill', web: 'stop' },
   reset: { ios: 'arrow.counterclockwise', web: 'restart_alt' },

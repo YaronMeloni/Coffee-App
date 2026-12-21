@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, TextInput, View, type TextStyle } from 'react-native';
 
 import { clamp, formatTime } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
+import { formatTimeDigits, secondsFromDigits, timeDigits } from '@/lib/time-entry';
 import { Fonts, Radius, Spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -12,10 +13,16 @@ import { Stepper } from './stepper';
 import { Tap } from './tap';
 import { AppText } from './text';
 
+// The copper underline already shows the time is being typed, so the web build drops the browser's
+// focus box. React Native's style types don't list 'none', hence the cast.
+const noFocusBox = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as unknown as TextStyle) : undefined;
+
 /**
  * Built-in brew timer. Start it when you start the pump (or the pour), stop it
  * when you're done, and the time is recorded. A haptic tap marks the moment
  * you enter the target window, which you can change for your own recipe.
+ * Timed it on the machine instead? Tap "Type time" (or the big number) and
+ * type it in.
  */
 export function ShotTimer({
   label,
@@ -42,6 +49,9 @@ export function ShotTimer({
   const { c } = useTheme();
   const [running, setRunning] = useState(false);
   const [editingTarget, setEditingTarget] = useState(false);
+  const [entering, setEntering] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [before, setBefore] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const startedAt = useRef(0);
   const enteredWindow = useRef(false);
@@ -74,6 +84,29 @@ export function ShotTimer({
     onTargetChange?.([Math.max(0, Math.min(lo, to - step)), to]);
   };
 
+  // Typing the time: it applies as you type, so the marker moves with it. Cancel puts the old time back.
+  function startEntering() {
+    setBefore(value);
+    setTyped('');
+    setEntering(true);
+  }
+
+  function type(text: string) {
+    const digits = timeDigits(text);
+    setTyped(digits);
+    onChange(secondsFromDigits(digits) ?? before);
+  }
+
+  function finishEntering() {
+    haptics.select();
+    setEntering(false);
+  }
+
+  function cancelEntering() {
+    onChange(before);
+    setEntering(false);
+  }
+
   function toggle() {
     if (running) {
       setRunning(false);
@@ -95,13 +128,9 @@ export function ShotTimer({
         haptics.select();
         onChange(Math.max(0, value + dir * step));
       }}
-      disabled={running}
       hitSlop={8}
       accessibilityLabel={`${dir > 0 ? 'Add' : 'Remove'} ${step} seconds`}
-      style={({ pressed }) => [
-        styles.adjust,
-        { backgroundColor: pressed ? c.surfacePressed : c.surfaceAlt, opacity: running ? 0.35 : 1 },
-      ]}>
+      style={({ pressed }) => [styles.adjust, { backgroundColor: pressed ? c.surfacePressed : c.surfaceAlt }]}>
       <Icon name={dir > 0 ? 'add' : 'minus'} size={16} color={c.ink} weight="bold" />
     </Pressable>
   );
@@ -172,16 +201,51 @@ export function ShotTimer({
         </View>
       )}
 
-      <View style={styles.readoutRow}>
-        {adjust(-1)}
-        <AppText
-          style={[styles.readout, { fontFamily: Fonts.number }]}
-          color={running ? c.accent : c.ink}
-          tabular
-          accessibilityLiveRegion="polite">
-          {running ? `${formatTime(elapsed)}.${Math.floor((elapsed % 1) * 10)}` : formatTime(value)}
-        </AppText>
-        {adjust(1)}
+      {/* While timing, ± can't be used, so they step aside and the running time gets the whole row. */}
+      <View style={[styles.readoutRow, running && { justifyContent: 'center' }]}>
+        {running ? null : entering ? <View style={styles.adjust} /> : adjust(-1)}
+        {entering ? (
+          <TextInput
+            value={formatTimeDigits(typed)}
+            onChangeText={type}
+            onSubmitEditing={finishEntering}
+            placeholder={formatTime(before)}
+            placeholderTextColor={c.inkFaint}
+            autoFocus
+            keyboardType="number-pad"
+            returnKeyType="done"
+            accessibilityLabel={`Type the ${label.toLowerCase()}`}
+            style={[
+              styles.readout,
+              styles.input,
+              noFocusBox,
+              { fontFamily: Fonts.number, color: c.accent, borderColor: c.accent },
+            ]}
+          />
+        ) : running ? (
+          <AppText
+            style={[styles.readout, { fontFamily: Fonts.number }]}
+            color={c.accent}
+            tabular
+            accessibilityLiveRegion="polite">
+            {`${formatTime(elapsed)}.${Math.floor((elapsed % 1) * 10)}`}
+          </AppText>
+        ) : (
+          <Tap
+            onPress={startEntering}
+            haptic="select"
+            pressScale={0.98}
+            accessibilityLabel={`${label} ${formatTime(value)}. Type the time`}>
+            <AppText
+              style={[styles.readout, { fontFamily: Fonts.number }]}
+              color={c.ink}
+              tabular
+              accessibilityLiveRegion="polite">
+              {formatTime(value)}
+            </AppText>
+          </Tap>
+        )}
+        {running ? null : entering ? <View style={styles.adjust} /> : adjust(1)}
       </View>
 
       <View style={styles.trackWrap} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -210,16 +274,60 @@ export function ShotTimer({
         />
       </View>
 
-      <Tap
-        onPress={toggle}
-        haptic={false}
-        accessibilityLabel={running ? 'Stop timer' : 'Start timer'}
-        style={[styles.go, { backgroundColor: running ? c.ink : c.accent }]}>
-        <Icon name={running ? 'stop' : 'play'} size={16} color={running ? c.bg : c.accentInk} />
-        <AppText variant="headline" color={running ? c.bg : c.accentInk}>
-          {running ? 'Stop' : 'Start timer'}
+      {entering && (
+        <AppText variant="footnote" tone="inkSoft" align="center">
+          Type the time from your machine, digits only: 38 is 0:38, 330 is 3:30.
         </AppText>
-      </Tap>
+      )}
+
+      {/* The main action comes first: it sits on the right, or on top when there's no room for both. */}
+      {entering ? (
+        <View style={styles.actions}>
+          <Tap
+            onPress={finishEntering}
+            haptic={false}
+            accessibilityLabel="Set time"
+            style={[styles.go, styles.main, { backgroundColor: c.accent }]}>
+            <Icon name="check" size={16} color={c.accentInk} weight="bold" />
+            <AppText variant="headline" color={c.accentInk} numberOfLines={1}>
+              Set time
+            </AppText>
+          </Tap>
+          <Tap
+            onPress={cancelEntering}
+            accessibilityLabel="Cancel typing"
+            style={[styles.go, styles.side, { backgroundColor: c.surfaceAlt }]}>
+            <AppText variant="headline" numberOfLines={1}>
+              Cancel
+            </AppText>
+          </Tap>
+        </View>
+      ) : (
+        <View style={styles.actions}>
+          <Tap
+            onPress={toggle}
+            haptic={false}
+            accessibilityLabel={running ? 'Stop timer' : 'Start timer'}
+            style={[styles.go, styles.main, { backgroundColor: running ? c.ink : c.accent }]}>
+            <Icon name={running ? 'stop' : 'play'} size={16} color={running ? c.bg : c.accentInk} />
+            <AppText variant="headline" color={running ? c.bg : c.accentInk} numberOfLines={1}>
+              {running ? 'Stop' : 'Start timer'}
+            </AppText>
+          </Tap>
+          {!running && (
+            <Tap
+              onPress={startEntering}
+              haptic="select"
+              accessibilityLabel="Type the time"
+              style={[styles.go, styles.side, { backgroundColor: c.surfaceAlt }]}>
+              <Icon name="keyboard" size={18} color={c.ink} />
+              <AppText variant="headline" numberOfLines={1}>
+                Type time
+              </AppText>
+            </Tap>
+          )}
+        </View>
+      )}
     </View>
   );
 }
@@ -239,6 +347,15 @@ const styles = StyleSheet.create({
   },
   readoutRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   readout: { fontSize: 56, lineHeight: 64, letterSpacing: -1 },
+  input: {
+    flex: 1,
+    minWidth: 0,
+    height: 68,
+    marginHorizontal: Spacing.sm,
+    padding: 0,
+    textAlign: 'center',
+    borderBottomWidth: 2,
+  },
   adjust: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   trackWrap: { height: 18, justifyContent: 'center' },
   track: { height: 8, borderRadius: 4, overflow: 'hidden' },
@@ -251,6 +368,7 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     borderWidth: 3,
   },
+  actions: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: Spacing.sm },
   go: {
     flexDirection: 'row',
     gap: Spacing.sm,
@@ -258,5 +376,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: Radius.pill,
     paddingVertical: 14,
+    paddingHorizontal: Spacing.md,
   },
+  side: { flexGrow: 1 },
+  main: { flexGrow: 1.4 },
 });
