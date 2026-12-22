@@ -211,7 +211,7 @@ describe('smart drafts on the sample data', () => {
     assert.equal(draftFor(kochere, 'espresso', brews, settings).best?.id, best.id);
   });
 
-  it('cold flash and pre-infusion carry over to the next brew', () => {
+  it('Cool Flash and pre-infusion carry over to the next brew', () => {
     const latest = brews.filter((b) => b.beanId === kochere.id && b.method === 'espresso').sort(byNewest)[0];
     const flashed: Brew = { ...latest, id: 'flash', coldFlash: 4, preinfusion: 6, createdAt: '2026-11-19T08:00:00.000Z' };
     const d = draftFor(kochere, 'espresso', [...brews, flashed], settings);

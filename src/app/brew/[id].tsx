@@ -42,7 +42,7 @@ export default function BrewDetailScreen() {
   const age = brewAge(brew, bean);
   const extras = [
     brew.preinfusion ? `${brew.preinfusion} s pre-infusion` : undefined,
-    brew.coldFlash ? `${brew.coldFlash} s cold flash` : undefined,
+    brew.coldFlash ? `${brew.coldFlash} s Cool Flash` : undefined,
     brew.bloom ? `${brew.bloom} s bloom` : undefined,
     age !== undefined ? bagAgeLabel(age) : undefined,
   ].filter(Boolean);

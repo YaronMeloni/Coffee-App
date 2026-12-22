@@ -52,7 +52,7 @@ export interface Recipe {
   time: number;
   /** Espresso only: pre-infusion seconds. */
   preinfusion?: number;
-  /** Espresso only: cold flash seconds, to cool the water. */
+  /** Espresso only: Cool Flash seconds, to cool the water. (Stored as coldFlash, its first name.) */
   coldFlash?: number;
   /** Pour-over only: bloom seconds. */
   bloom?: number;

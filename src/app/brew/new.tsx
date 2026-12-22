@@ -475,7 +475,7 @@ export default function NewBrewScreen() {
           {method === 'espresso' && (
             <View style={styles.grid}>
               <Stepper
-                label="Cold flash"
+                label="Cool Flash"
                 value={recipe.coldFlash ?? 0}
                 onChange={set('coldFlash')}
                 step={1}
