@@ -9,7 +9,7 @@ import { BeanGlyph, RatingBeans } from '@/components/bean-glyph';
 import { BrewRow } from '@/components/brew-row';
 import { Button } from '@/components/button';
 import { Chip, ChipWrap } from '@/components/chip';
-import { DialInMap } from '@/components/dial-in-map';
+import { DialInMap, type DialInMapMode } from '@/components/dial-in-map';
 import { Icon } from '@/components/icon';
 import { RecipeGrid } from '@/components/recipe-grid';
 import { Card, Screen, Section } from '@/components/screen';
@@ -19,6 +19,7 @@ import { AppText } from '@/components/text';
 import { useBean, useStore } from '@/data/store';
 import type { BrewMethod } from '@/data/types';
 import { PROCESS_LABELS } from '@/lib/catalog';
+import { bagAgeLabel, brewAge, describeDrift, learnGrindDrift, MIN_AGE_SPAN } from '@/lib/aging';
 import { confirm } from '@/lib/confirm';
 import { formatShortDate, parseLocalDate } from '@/lib/format';
 import { freshnessOf } from '@/lib/freshness';
@@ -31,12 +32,14 @@ export default function BeanDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const bean = useBean(id);
   const brews = useStore((s) => s.brews);
+  const beans = useStore((s) => s.beans);
   const settings = useStore((s) => s.settings);
   const updateBean = useStore((s) => s.updateBean);
   const deleteBean = useStore((s) => s.deleteBean);
   const { c, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const [picked, setPicked] = useState<BrewMethod | undefined>();
+  const [mapMode, setMapMode] = useState<DialInMapMode>('temp');
 
   if (!bean) {
     return (
@@ -53,6 +56,9 @@ export default function BeanDetailScreen() {
   const methodBrews = method ? beanBrews.filter((b) => b.method === method) : [];
   const best = bestBrew(methodBrews);
   const dialed = isDialedIn(best);
+  const bestAge = best ? brewAge(best, bean) : undefined;
+  const byAge = mapMode === 'age' && !!bean.roastDate;
+  const drift = method ? learnGrindDrift(bean, method, brews, beans) : undefined;
   const fresh = freshnessOf(bean.roastDate);
   const bag = bagStatus(bean, beanBrews);
   const [from, to] = RoastGradients[bean.roastLevel];
@@ -202,6 +208,7 @@ export default function BeanDetailScreen() {
                       Best of {methodBrews.length} {METHODS[method].label.toLowerCase()}
                       {methodBrews.length === 1 ? '' : 's'}
                       {best.brewer ? ` · ${best.brewer}` : ''} · {formatShortDate(new Date(best.createdAt))}
+                      {bestAge !== undefined ? ` · ${bagAgeLabel(bestAge)}` : ''}
                     </AppText>
                   </View>
                   <RatingBeans value={best.rating} size={15} />
@@ -222,11 +229,40 @@ export default function BeanDetailScreen() {
 
             {methodBrews.length >= 2 && (
               <Section title="Dial-in map">
+                {bean.roastDate && (
+                  <Segmented<DialInMapMode>
+                    value={mapMode}
+                    onChange={setMapMode}
+                    options={[
+                      { value: 'temp', label: 'Temperature', icon: 'thermometer' },
+                      { value: 'age', label: 'Bag age', icon: 'leaf' },
+                    ]}
+                  />
+                )}
                 <AppText variant="subhead" tone="inkSoft" style={{ marginTop: -Spacing.xs }}>
-                  Every {METHODS[method].label.toLowerCase()} by grind and water temperature. The{' '}
-                  {isDark ? 'brighter' : 'darker'} the dot, the better the cup.
+                  {byAge
+                    ? `Every ${METHODS[method].label.toLowerCase()} by grind and how old the bag was. Higher up is an older bag.`
+                    : `Every ${METHODS[method].label.toLowerCase()} by grind and water temperature.`}{' '}
+                  The {isDark ? 'brighter' : 'darker'} the dot, the better the cup.
                 </AppText>
-                <DialInMap key={method} brews={methodBrews} settings={settings} bestId={best.id} />
+                <DialInMap
+                  key={`${method}-${byAge ? 'age' : 'temp'}`}
+                  brews={methodBrews}
+                  settings={settings}
+                  bestId={best.id}
+                  bean={bean}
+                  mode={byAge ? 'age' : 'temp'}
+                />
+                {byAge && (
+                  <View style={[styles.drift, { backgroundColor: c.surfaceAlt }]}>
+                    <Icon name="leaf" size={14} color={c.inkSoft} />
+                    <AppText variant="footnote" tone="inkSoft" style={{ flex: 1 }}>
+                      {drift
+                        ? `${describeDrift(drift, settings)} Dialed suggests this once the bag is past its peak.`
+                        : `Log good brews (4★ and balanced) at least ${MIN_AGE_SPAN} days of bag age apart, and Dialed learns which way your grind moves as this coffee ages.`}
+                    </AppText>
+                  </View>
+                )}
               </Section>
             )}
 
@@ -321,6 +357,7 @@ const styles = StyleSheet.create({
   facts: { flexDirection: 'row', gap: Spacing.sm },
   fact: { flex: 1, borderRadius: Radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: Spacing.md, gap: 6 },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  drift: { flexDirection: 'row', gap: Spacing.sm, padding: Spacing.md, borderRadius: Radius.md, alignItems: 'flex-start' },
   track: { height: 4, borderRadius: 2, overflow: 'hidden' },
   fill: { height: 4, borderRadius: 2 },
   recipeHead: { flexDirection: 'row', alignItems: 'center', padding: Spacing.lg, gap: Spacing.md },

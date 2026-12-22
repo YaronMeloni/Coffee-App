@@ -58,7 +58,13 @@ export function freshnessOf(roastDate: string | undefined, now = new Date()): Fr
     };
   }
   if (days <= FADING_UNTIL) {
-    return { ...base, stage: 'fading', label: 'Fading', outlook: 'Fading', hint: 'Grind a touch finer as it ages.' };
+    return {
+      ...base,
+      stage: 'fading',
+      label: 'Fading',
+      outlook: 'Fading',
+      hint: 'Its grind may need adjusting as it ages.',
+    };
   }
   return {
     ...base,

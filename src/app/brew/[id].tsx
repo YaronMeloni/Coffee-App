@@ -11,6 +11,7 @@ import { Card, Screen, Section } from '@/components/screen';
 import { CircleButton, Tap } from '@/components/tap';
 import { AppText } from '@/components/text';
 import { useBean, useBrew, useStore } from '@/data/store';
+import { bagAgeLabel, brewAge } from '@/lib/aging';
 import { confirm } from '@/lib/confirm';
 import { adviseNextBrew } from '@/lib/dial-in';
 import { formatClock, formatDayLabel } from '@/lib/format';
@@ -38,10 +39,14 @@ export default function BrewDetailScreen() {
   const spec = METHODS[brew.method];
   const when = new Date(brew.createdAt);
   const advice = adviseNextBrew(brew, settings, bean);
+  const age = brewAge(brew, bean);
   const extras = [
     brew.preinfusion ? `${brew.preinfusion} s pre-infusion` : undefined,
+    brew.coldFlash ? `${brew.coldFlash} s cold flash` : undefined,
     brew.bloom ? `${brew.bloom} s bloom` : undefined,
+    age !== undefined ? bagAgeLabel(age) : undefined,
   ].filter(Boolean);
+  const extrasText = extras.join(' · ');
 
   async function onDelete() {
     const ok = await confirm({
@@ -105,7 +110,7 @@ export default function BrewDetailScreen() {
         {extras.length > 0 && (
           <View style={[styles.extras, { borderTopColor: c.line }]}>
             <AppText variant="footnote" tone="inkSoft">
-              {extras.join(' · ')}
+              {extrasText.charAt(0).toUpperCase() + extrasText.slice(1)}
             </AppText>
           </View>
         )}

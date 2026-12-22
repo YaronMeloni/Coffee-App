@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type ScrollViewInstance } from 'react-native';
 
 import { AdviceCard, formatChangeValue } from '@/components/advice-card';
@@ -19,9 +19,27 @@ import { AppText } from '@/components/text';
 import { useStore } from '@/data/store';
 import type { Balance, Brew, BrewMethod, Strength } from '@/data/types';
 import { FLAVORS } from '@/lib/catalog';
+import { ageNoteFor } from '@/lib/aging';
 import { adviseNextBrew, applyChanges, RECIPE_LABELS, type Advice, type RecipeChange } from '@/lib/dial-in';
-import { draftFor, draftFromBrew, pickDefaultBean, pickDefaultMethod, type BrewDraft, type DraftRecipe } from '@/lib/draft';
-import { formatGrams, formatGrind, formatRatio, formatTemp, formatTime, trimNumber } from '@/lib/format';
+import {
+  bestRecipeLabel,
+  draftFor,
+  draftFromBrew,
+  pickDefaultBean,
+  pickDefaultMethod,
+  type BrewDraft,
+  type DraftRecipe,
+} from '@/lib/draft';
+import {
+  formatGrams,
+  formatGrind,
+  formatRatio,
+  formatShortDate,
+  formatTemp,
+  formatTime,
+  roundToStep,
+  trimNumber,
+} from '@/lib/format';
 import { haptics } from '@/lib/haptics';
 import { customTarget, METHOD_ORDER, METHODS, ratioOf, targetTimeOf } from '@/lib/methods';
 import { Radius, RoastGradients, Spacing } from '@/theme/tokens';
@@ -38,6 +56,9 @@ interface Taste {
 }
 
 const FRESH_TASTE: Taste = { rating: 3, balance: 0, strength: 0, flavors: [], notes: '' };
+
+/** A new cup is scored fresh, but the coffee's flavours carry over from its last brew. */
+const tasteFor = (d: BrewDraft): Taste => ({ ...FRESH_TASTE, flavors: d.flavors ?? [] });
 
 export default function NewBrewScreen() {
   const params = useLocalSearchParams<Params>();
@@ -67,11 +88,13 @@ export default function NewBrewScreen() {
     const source = params.fromId ? brews.find((b) => b.id === params.fromId) : undefined;
     if (source) {
       const bean = beans.find((b) => b.id === source.beanId);
-      return { draft: draftFromBrew(source, settings, bean, params.apply === '1'), taste: FRESH_TASTE };
+      const draft = draftFromBrew(source, settings, bean, params.apply === '1');
+      return { draft, taste: tasteFor(draft) };
     }
     const bean = beans.find((b) => b.id === params.beanId) ?? pickDefaultBean(beans, brews);
     const method = params.method ?? pickDefaultMethod(brews, bean?.id);
-    return { draft: draftFor(bean, method, brews, settings), taste: FRESH_TASTE };
+    const draft = draftFor(bean, method, brews, settings);
+    return { draft, taste: tasteFor(draft) };
   });
 
   const [beanId, setBeanId] = useState(initial.draft.beanId);
@@ -79,6 +102,8 @@ export default function NewBrewScreen() {
   const [recipe, setRecipe] = useState<DraftRecipe>(initial.draft.recipe);
   const [sourceLabel, setSourceLabel] = useState(initial.draft.sourceLabel);
   const [pending, setPending] = useState<Advice | undefined>(initial.draft.pendingAdvice);
+  const [best, setBest] = useState<Brew | undefined>(initial.draft.best);
+  const [ageAppliedFor, setAgeAppliedFor] = useState<string | undefined>();
   const [highlighted, setHighlighted] = useState<RecipeChange['key'][]>(
     params.apply === '1' && params.fromId ? coachKeys(params.fromId) : [],
   );
@@ -99,12 +124,39 @@ export default function NewBrewScreen() {
     setRecipe(d.recipe);
     setSourceLabel(d.sourceLabel);
     setPending(d.pendingAdvice);
+    setBest(d.best);
     setHighlighted([]);
   }
 
   function chooseBean(id: string) {
     setBeanId(id);
-    if (!editing) loadDraft(draftFor(beans.find((b) => b.id === id), method, brews, settings));
+    if (editing) return;
+    const d = draftFor(beans.find((b) => b.id === id), method, brews, settings);
+    loadDraft(d);
+    // Another coffee, other flavours.
+    setTaste((t) => ({ ...t, flavors: d.flavors ?? [] }));
+  }
+
+  // Past its peak: a heads-up, or a grind change learned from how your coffee aged.
+  const ageNote = editing ? undefined : ageNoteFor(bean, method, brews, beans, settings);
+  const ageKey = `${beanId}|${method}`;
+  const ageGrindTo =
+    ageNote?.grindDelta !== undefined
+      ? Math.max(0, roundToStep(recipe.grind + ageNote.grindDelta, settings.grindStep))
+      : undefined;
+
+  function applyAgeNote() {
+    if (ageGrindTo === undefined) return;
+    haptics.success();
+    setRecipe((r) => ({ ...r, grind: ageGrindTo }));
+    setHighlighted((h) => (h.includes('grind') ? h : [...h, 'grind']));
+    setAgeAppliedFor(ageKey);
+  }
+
+  function backToBest() {
+    if (!best) return;
+    haptics.select();
+    loadDraft({ ...draftFromBrew(best, settings, bean, false), sourceLabel: bestRecipeLabel(best) });
   }
 
   function chooseMethod(m: BrewMethod) {
@@ -140,6 +192,7 @@ export default function NewBrewScreen() {
       yield: recipe.yield,
       time: recipe.time,
       preinfusion: method === 'espresso' ? recipe.preinfusion : undefined,
+      coldFlash: method === 'espresso' ? recipe.coldFlash : undefined,
       bloom: method === 'pourover' ? recipe.bloom : undefined,
       targetTime: customTarget(method, recipe.targetTime),
       rating: taste.rating,
@@ -162,7 +215,7 @@ export default function NewBrewScreen() {
     const advice = adviseNextBrew(from, settings, bean);
     loadDraft(d);
     setHighlighted(advice.changes.map((ch) => ch.key));
-    setTaste(FRESH_TASTE);
+    setTaste(tasteFor(d));
     setSaved(undefined);
     scroll.current?.scrollTo({ y: 0, animated: false });
   }
@@ -214,7 +267,8 @@ export default function NewBrewScreen() {
   const ratio = ratioOf(recipe);
   const [rLo, rHi] = spec.targetRatio;
   const ratioOk = ratio >= rLo && ratio <= rHi;
-  const flavorOptions = [...new Set([...(bean?.notes ?? []), ...FLAVORS])];
+  // Flavours carried over from an earlier brew always get a chip, so you can untick them.
+  const flavorOptions = [...new Set([...(bean?.notes ?? []), ...taste.flavors, ...FLAVORS])];
   const pendingChange = pending?.changes[0];
 
   return (
@@ -276,6 +330,18 @@ export default function NewBrewScreen() {
               {sourceLabel}
             </AppText>
           </View>
+          {best && (
+            <Tap
+              onPress={backToBest}
+              haptic={false}
+              accessibilityLabel={`Back to your best recipe, ${best.rating} stars, ${formatShortDate(new Date(best.createdAt))}`}
+              style={styles.bestLink}>
+              <Icon name="restore" size={14} color={c.accent} />
+              <AppText variant="footnote" weight="600" tone="accent">
+                Back to your best · {best.rating}★ · {formatShortDate(new Date(best.createdAt))}
+              </AppText>
+            </Tap>
+          )}
 
           {pending && pendingChange && (
             <Tap
@@ -300,6 +366,34 @@ export default function NewBrewScreen() {
                 </AppText>
               </View>
             </Tap>
+          )}
+
+          {ageNote && ageAppliedFor !== ageKey && ageGrindTo !== undefined && (
+            <Tap
+              onPress={applyAgeNote}
+              haptic={false}
+              pressScale={0.98}
+              accessibilityLabel={`Apply: grind ${formatGrind(recipe.grind)} to ${formatGrind(ageGrindTo)}. ${ageNote.body}`}
+              style={[styles.pending, styles.ageNote, { backgroundColor: c.surfaceAlt, borderColor: c.line }]}>
+              <AgeNoteText days={ageNote.days} title={ageNote.title} body={ageNote.body}>
+                <AppText variant="footnote" weight="600">
+                  Try grind {formatGrind(recipe.grind)} → {formatGrind(ageGrindTo)}
+                </AppText>
+              </AgeNoteText>
+              <View style={[styles.applyPill, { backgroundColor: c.accent }]}>
+                <AppText variant="subhead" weight="700" color={c.accentInk}>
+                  Apply
+                </AppText>
+              </View>
+            </Tap>
+          )}
+          {ageNote && ageGrindTo === undefined && (
+            <View
+              accessible
+              accessibilityLabel={`${ageNote.title}. Bag ${ageNote.days} days old. ${ageNote.body}`}
+              style={[styles.pending, styles.ageNote, { backgroundColor: c.surfaceAlt, borderColor: c.line }]}>
+              <AgeNoteText days={ageNote.days} title={ageNote.title} body={ageNote.body} />
+            </View>
           )}
 
           <View style={styles.grid}>
@@ -374,6 +468,20 @@ export default function NewBrewScreen() {
                 max={60}
                 format={(v) => `${v} s`}
                 hint="optional"
+                compact
+              />
+            </View>
+          )}
+          {method === 'espresso' && (
+            <View style={styles.grid}>
+              <Stepper
+                label="Cold flash"
+                value={recipe.coldFlash ?? 0}
+                onChange={set('coldFlash')}
+                step={1}
+                max={60}
+                format={(v) => `${v} s`}
+                hint="optional · cools the water"
                 compact
               />
             </View>
@@ -482,9 +590,30 @@ export default function NewBrewScreen() {
   );
 }
 
+/** The words of the past-peak note: how old the bag is, and what to do about it. */
+function AgeNoteText({ days, title, body, children }: { days: number; title: string; body: string; children?: ReactNode }) {
+  const { c } = useTheme();
+  return (
+    <View style={{ flex: 1, gap: 2 }}>
+      <View style={styles.sourceRow}>
+        <Icon name="leaf" size={12} color={c.inkSoft} />
+        <AppText variant="eyebrow" tone="inkSoft">
+          Bag {days} days old
+        </AppText>
+      </View>
+      <AppText variant="headline">{title}</AppText>
+      <AppText variant="footnote" tone="inkSoft">
+        {body}
+      </AppText>
+      {children}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   block: { gap: Spacing.md },
   sourceRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  bestLink: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 2 },
   pending: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -495,6 +624,8 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
   },
   applyPill: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: Radius.pill },
+  // A note about the bag, not the coach: solid border, unlike the coach's dashed one.
+  ageNote: { borderStyle: 'solid' },
   grid: { flexDirection: 'row', gap: Spacing.md },
   ratio: {
     flexDirection: 'row',

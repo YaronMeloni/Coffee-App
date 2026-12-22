@@ -7,7 +7,7 @@ import { adviseNextBrew, applyChanges } from '../dial-in';
 import { draftFor, draftFromBrew } from '../draft';
 import { roundToStep } from '../format';
 import { freshnessOf } from '../freshness';
-import { bagStatus, bestBrew, isDialedIn } from '../stats';
+import { bagStatus, bestBrew, byNewest, isDialedIn } from '../stats';
 import { makeSampleData } from '../../data/seed';
 
 const settings: Settings = { grinderName: 'Test', grindStep: 1, finerIsLower: true };
@@ -177,12 +177,56 @@ describe('smart drafts on the sample data', () => {
   const kenya = beans.find((b) => b.name === 'Kirinyaga AA')!;
   const pink = beans.find((b) => b.name === 'Pink Bourbon')!;
 
-  it('a dialed-in bean starts from its best recipe', () => {
+  it('a dialed-in bean starts from its latest brew, not its best', () => {
+    const latest = brews.filter((b) => b.beanId === kochere.id && b.method === 'espresso').sort(byNewest)[0];
     const d = draftFor(kochere, 'espresso', brews, settings);
-    assert.match(d.sourceLabel, /best recipe/);
-    assert.equal(d.recipe.grind, 12);
-    assert.equal(d.recipe.temp, 94);
-    assert.equal(d.pendingAdvice, undefined);
+    assert.match(d.sourceLabel, /last espresso/);
+    assert.equal(d.recipe.grind, latest.grind);
+    assert.equal(d.recipe.temp, latest.temp);
+    assert.equal(d.recipe.dose, latest.dose);
+  });
+
+  it('when the latest brew was worse, the best stays one tap away and the coach helps', () => {
+    const best = bestBrew(brews.filter((b) => b.beanId === kochere.id && b.method === 'espresso'))!;
+    const worse: Brew = {
+      ...best,
+      id: 'worse',
+      grind: best.grind + 2,
+      time: 20,
+      rating: 2,
+      balance: -1,
+      createdAt: '2026-11-19T08:00:00.000Z',
+    };
+    const d = draftFor(kochere, 'espresso', [...brews, worse], settings);
+    assert.equal(d.recipe.grind, best.grind + 2);
+    assert.equal(d.best?.id, best.id);
+    assert.equal(d.pendingAdvice?.title, 'Grind finer');
+  });
+
+  it('no "back to best" when the best used the same recipe as the latest', () => {
+    const best = bestBrew(brews.filter((b) => b.beanId === kochere.id && b.method === 'espresso'))!;
+    const same: Brew = { ...best, id: 'same', rating: 4, createdAt: '2026-11-19T08:00:00.000Z' };
+    assert.equal(draftFor(kochere, 'espresso', [...brews, same], settings).best, undefined);
+    // In the sample data the best pulled 37 g and the latest 38 g, so going back is offered.
+    assert.equal(draftFor(kochere, 'espresso', brews, settings).best?.id, best.id);
+  });
+
+  it('cold flash and pre-infusion carry over to the next brew', () => {
+    const latest = brews.filter((b) => b.beanId === kochere.id && b.method === 'espresso').sort(byNewest)[0];
+    const flashed: Brew = { ...latest, id: 'flash', coldFlash: 4, preinfusion: 6, createdAt: '2026-11-19T08:00:00.000Z' };
+    const d = draftFor(kochere, 'espresso', [...brews, flashed], settings);
+    assert.equal(d.recipe.coldFlash, 4);
+    assert.equal(d.recipe.preinfusion, 6);
+  });
+
+  it('flavours carry over from the last brew of the same coffee', () => {
+    const latestOfBean = brews.filter((b) => b.beanId === kochere.id).sort(byNewest)[0];
+    assert.ok(latestOfBean.flavors.length > 0);
+    assert.deepEqual(draftFor(kochere, 'espresso', brews, settings).flavors, latestOfBean.flavors);
+    // A coffee you've never brewed doesn't borrow another coffee's flavours.
+    assert.deepEqual(draftFor(kenya, 'espresso', brews, settings).flavors, []);
+    // Repeating a brew carries its flavours.
+    assert.deepEqual(draftFromBrew(latestOfBean, settings, kochere, false).flavors, latestOfBean.flavors);
   });
 
   it('a bean still being dialed in starts from the last brew and offers the next change', () => {

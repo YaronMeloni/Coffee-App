@@ -12,12 +12,13 @@ without needing a Mac.
 | | |
 |---|---|
 | **Beans** | Each bag gets a card in its roast colour, with freshness (*Peak · 12 days old*; the bean page says how long the peak lasts) and how much is left in the bag. |
-| **Log an extraction** | Espresso, pour-over, AeroPress and immersion. Big thumb-friendly dials for grind, temperature, dose and yield; a built-in shot timer that buzzes when you enter the target window. Tap the target to set your own time window for a recipe (say 20–25 s for a fast shot); the coach and timer then aim for it. Timed it on the machine? Tap **Type time** and key it in, kitchen-timer style (3‑8 → 0:38). |
+| **Log an extraction** | Espresso, pour-over, AeroPress and immersion. Each new extraction starts from your **last** one of that coffee and method (flavours included), so you only change what’s different; *Back to your best* is one tap away. Big thumb-friendly dials for grind, temperature, dose and yield; a built-in shot timer that buzzes when you enter the target window. Tap the target to set your own time window for a recipe (say 20–25 s for a fast shot); the coach and timer then aim for it. Timed it on the machine? Tap **Type time** and key it in, kitchen-timer style (3‑8 → 0:38). Espresso also has optional pre-infusion and **cold flash** seconds. |
 | **Taste** | Cup score (1–5 beans), balance from sour to bitter, strength, and the flavours you tasted. |
 | **Dial-in coach** | Reads how it tasted against how it was brewed and suggests **one** change for the next brew, e.g. *"Sour and quick: grind one step finer, 13 → 12"*. One tap applies it. |
 | **Your recipe** | The best brew for each bean and method, ready to repeat. |
 | **Grade your bags** | Grade each bag 1–5 (*Didn’t like it* … *Loved it*) and answer *Buy it again?* Finishing a bag asks how it was. The Finished list puts your favourites first, so you know what to buy next time. |
-| **Dial-in map** | Every brew of a bean plotted by grind × temperature and shaded by cup score, so you can *see* the sweet spot. |
+| **Dial-in map** | Every brew of a bean plotted by grind × temperature and shaded by cup score, so you can *see* the sweet spot. Switch to **Bag age** to see how your grind moved as the bag got older. |
+| **Older bags** | Dialed records how old the bag was at every brew and learns from your good brews (4★ and balanced) which way *your* grind moves as a coffee ages. Once a bag is past its peak, a note suggests the change with one-tap **Apply**; until it has learned, it’s just a heads-up. |
 | **Your account** | Optional free account: your journal is saved online and comes back after deleting the app or changing phones. Friends get their own account, beans and grinder. Works offline. |
 
 ### How the coach thinks

@@ -3,8 +3,10 @@ import { useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, G, Line, Text as SvgText } from 'react-native-svg';
 
-import type { Brew, Settings } from '@/data/types';
+import type { Bean, Brew, Settings } from '@/data/types';
+import { bagAgeLabel, bagAgeOn, brewAge } from '@/lib/aging';
 import { formatGrind, formatShortDate, formatTemp, formatTime, trimNumber } from '@/lib/format';
+import { PEAK_UNTIL } from '@/lib/freshness';
 import { Fonts, Radius, Spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -14,6 +16,8 @@ import { AppText } from './text';
 
 const H = 220;
 const PAD = { l: 40, r: 16, t: 22, b: 26 };
+/** The bag-age view labels its rows "day 20", which needs a wider margin. */
+const PAD_L_AGE = 52;
 const DOT_R = 7;
 
 function niceStep(span: number, minStep: number, maxTicks: number): number {
@@ -41,39 +45,66 @@ function domain(values: number[], minPad: number, minSpan: number): [number, num
   return [lo, hi];
 }
 
+export type DialInMapMode = 'temp' | 'age';
+
 /**
  * Dial-in map: every brew of one bean with one method, placed by grind (x) and
  * water temperature (y), shaded by cup score. Over time the dark dots cluster
- * around the bean's sweet spot.
+ * around the bean's sweet spot. In the bag-age view, y is how old the bag was
+ * instead, so you can see how your grind moved as the coffee aged.
  */
-export function DialInMap({ brews, settings, bestId }: { brews: Brew[]; settings: Settings; bestId?: string }) {
+export function DialInMap({
+  brews,
+  settings,
+  bestId,
+  bean,
+  mode = 'temp',
+}: {
+  brews: Brew[];
+  settings: Settings;
+  bestId?: string;
+  /** For the bag's age at each brew. */
+  bean?: Bean;
+  mode?: DialInMapMode;
+}) {
   const { c } = useTheme();
   const [width, setWidth] = useState(0);
   const [selectedId, setSelectedId] = useState<string | undefined>(bestId);
 
+  const byAge = mode === 'age';
+  const ageOf = (b: Brew) => brewAge(b, bean) ?? 0;
+  const yOf = (b: Brew) => (byAge ? ageOf(b) : b.temp);
+  const today = byAge && !bean?.isFinished ? bagAgeOn(bean, new Date()) : undefined;
+  const padL = byAge ? PAD_L_AGE : PAD.l;
+
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
   const ordered = [...brews].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const selected = brews.find((b) => b.id === selectedId) ?? brews.find((b) => b.id === bestId);
+  const selectedAge = selected ? brewAge(selected, bean) : undefined;
 
   const [x0, x1] = domain(ordered.map((b) => b.grind), settings.grindStep, settings.grindStep * 4);
-  const [y0, y1] = domain(ordered.map((b) => b.temp), 1, 4);
-  const plotW = Math.max(1, width - PAD.l - PAD.r);
+  const [y0, y1] = byAge
+    ? domain([...ordered.map(ageOf), ...(today !== undefined ? [today] : [])], 2, 10)
+    : domain(ordered.map((b) => b.temp), 1, 4);
+  const plotW = Math.max(1, width - padL - PAD.r);
   const plotH = H - PAD.t - PAD.b;
-  const sx = (v: number) => PAD.l + ((v - x0) / (x1 - x0)) * plotW;
+  const sx = (v: number) => padL + ((v - x0) / (x1 - x0)) * plotW;
   const sy = (v: number) => PAD.t + (1 - (v - y0) / (y1 - y0)) * plotH;
   const xTicks = ticks(x0, x1, niceStep(x1 - x0, settings.grindStep, 6));
-  const yTicks = ticks(y0, y1, niceStep(y1 - y0, 1, 5));
+  const yTicks = ticks(y0, y1, niceStep(y1 - y0, 1, 5)).filter((t) => !byAge || (t >= 0 && Number.isInteger(t)));
+  const yLabel = (t: number) => (byAge ? `day ${t}` : `${trimNumber(t, 1)}°`);
+  const inPlot = (v: number) => v > y0 && v < y1;
 
   // Brews at the exact same setting sit side by side instead of hiding each other.
   const seen = new Map<string, number>();
   const counts = new Map<string, number>();
-  for (const b of ordered) counts.set(`${b.grind}|${b.temp}`, (counts.get(`${b.grind}|${b.temp}`) ?? 0) + 1);
+  for (const b of ordered) counts.set(`${b.grind}|${yOf(b)}`, (counts.get(`${b.grind}|${yOf(b)}`) ?? 0) + 1);
   const points = ordered.map((b) => {
-    const key = `${b.grind}|${b.temp}`;
+    const key = `${b.grind}|${yOf(b)}`;
     const i = seen.get(key) ?? 0;
     seen.set(key, i + 1);
     const n = counts.get(key) ?? 1;
-    return { brew: b, x: sx(b.grind) + (i - (n - 1) / 2) * (DOT_R * 1.6), y: sy(b.temp) };
+    return { brew: b, x: sx(b.grind) + (i - (n - 1) / 2) * (DOT_R * 1.6), y: sy(yOf(b)) };
   });
   const best = points.find((p) => p.brew.id === bestId);
   const sel = points.find((p) => p.brew.id === selected?.id);
@@ -84,21 +115,65 @@ export function DialInMap({ brews, settings, bestId }: { brews: Brew[]; settings
     <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.line }]}>
       <View onLayout={onLayout} style={{ height: H }}>
         {width > 0 && (
-          <Svg width={width} height={H} accessibilityLabel="Dial-in map of grind setting against water temperature">
+          <Svg
+            width={width}
+            height={H}
+            accessibilityLabel={
+              byAge
+                ? 'Dial-in map of grind setting against how old the bag was'
+                : 'Dial-in map of grind setting against water temperature'
+            }>
             {yTicks.map((t) => (
               <G key={`y${t}`}>
-                <Line x1={PAD.l} x2={width - PAD.r} y1={sy(t)} y2={sy(t)} stroke={c.line} strokeWidth={1} />
+                <Line x1={padL} x2={width - PAD.r} y1={sy(t)} y2={sy(t)} stroke={c.line} strokeWidth={1} />
                 <SvgText
-                  x={PAD.l - 8}
+                  x={padL - 8}
                   y={sy(t) + 4}
                   fontSize={11}
                   fill={c.inkFaint}
                   textAnchor="end"
                   fontFamily={fontFamily}>
-                  {`${trimNumber(t, 1)}°`}
+                  {yLabel(t)}
                 </SvgText>
               </G>
             ))}
+            {byAge && inPlot(PEAK_UNTIL) && (
+              <G>
+                <Line
+                  x1={padL}
+                  x2={width - PAD.r}
+                  y1={sy(PEAK_UNTIL)}
+                  y2={sy(PEAK_UNTIL)}
+                  stroke={c.inkSoft}
+                  strokeWidth={1}
+                  strokeDasharray="4 4"
+                />
+                <SvgText
+                  x={width - PAD.r}
+                  y={sy(PEAK_UNTIL) - 5}
+                  fontSize={10}
+                  fill={c.inkSoft}
+                  textAnchor="end"
+                  fontFamily={fontFamily}>
+                  Peak ends
+                </SvgText>
+              </G>
+            )}
+            {today !== undefined && inPlot(today) && (
+              <G>
+                <Line x1={padL} x2={width - PAD.r} y1={sy(today)} y2={sy(today)} stroke={c.accent} strokeWidth={1.5} />
+                <SvgText
+                  x={padL + 4}
+                  y={sy(today) - 5}
+                  fontSize={10}
+                  fontWeight="700"
+                  fill={c.accent}
+                  textAnchor="start"
+                  fontFamily={fontFamily}>
+                  Today
+                </SvgText>
+              </G>
+            )}
             {xTicks.map((t) => (
               <SvgText
                 key={`x${t}`}
@@ -157,7 +232,7 @@ export function DialInMap({ brews, settings, bestId }: { brews: Brew[]; settings
         )}
       </View>
 
-      <View style={styles.axis}>
+      <View style={[styles.axis, { paddingLeft: padL - Spacing.sm }]}>
         <AppText variant="caption" tone="inkSoft">
           ← {finerLeft ? 'Finer' : 'Coarser'}
         </AppText>
@@ -197,6 +272,7 @@ export function DialInMap({ brews, settings, bestId }: { brews: Brew[]; settings
               </AppText>
               <AppText variant="caption" tone="inkSoft">
                 {selected.rating}/5 · {BALANCE_LABELS[selected.balance]} · {formatShortDate(new Date(selected.createdAt))}
+                {selectedAge !== undefined ? ` · ${bagAgeLabel(selectedAge)}` : ''}
               </AppText>
             </View>
             <AppText variant="subhead" tone="accent" weight="600">
@@ -214,7 +290,6 @@ const styles = StyleSheet.create({
   axis: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingLeft: PAD.l - Spacing.sm,
     paddingRight: Spacing.sm,
     paddingTop: 2,
     paddingBottom: Spacing.sm,

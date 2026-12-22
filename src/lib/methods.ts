@@ -31,7 +31,7 @@ export const METHODS: Record<BrewMethod, MethodSpec> = {
     icon: 'espresso',
     yieldLabel: 'Yield',
     timeLabel: 'Shot time',
-    defaults: { grind: 12, temp: 93, dose: 18, yield: 36, time: 28, preinfusion: 0 },
+    defaults: { grind: 12, temp: 93, dose: 18, yield: 36, time: 28, preinfusion: 0, coldFlash: 0 },
     targetTime: [25, 32],
     targetRatio: [1.8, 2.5],
     tempRange: [88, 96],
